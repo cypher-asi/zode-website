@@ -1,0 +1,10 @@
+# Merge queue checks for zode-website.
+#
+# The queue checks each entry on a fresh clone with no env and no database:
+# install, generate Next's route types, type-check, then lint. It never runs
+# `npm run build`, which migrates the database in DATABASE_URL and prerenders
+# pages that need production secrets; Vercel does the real build with its
+# own env. `lint:colors` is left out until main passes it.
+target = "main"
+build = "npm ci --no-audit --no-fund && npx next typegen && npx tsc --noEmit"
+test = "npx eslint && npm run lint:brand"
