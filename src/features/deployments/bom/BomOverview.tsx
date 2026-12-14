@@ -102,7 +102,7 @@ function LineCells({ line, lookup }: { line: BomLine; lookup: Lookup }): ReactEl
       <td data-text="">{vendor ?? <span className={styles.sub}>Not from a quote</span>}</td>
       <td data-text="">{line.manufacturer}</td>
       <td className={styles.nowrap}>{qty(line.quantity)}</td>
-      <td className={styles.nowrap}>{line.unitUsd === null ? "Included" : formatCents(line.unitUsd)}</td>
+      <td className={styles.nowrap}>{line.unitUsd === null ? (line.slotId === "cabinet" ? "Unquoted" : "Included") : formatCents(line.unitUsd)}</td>
       <td className={styles.nowrap}>{line.unitUsd === null ? "" : formatCents(lineUsd(line))}</td>
     </>
   );
@@ -168,7 +168,7 @@ function LineTable({
                     <tr key={row.slot.id} data-empty="">
                       {head}
                       <td data-text="" colSpan={6}>
-                        <span className={styles.sub}>Nothing in this slot</span>
+                        <span className={styles.sub}>{row.slot.id === "cabinet" ? "Supplier and unit price unquoted" : "Nothing in this slot"}</span>
                       </td>
                     </tr>
                   );

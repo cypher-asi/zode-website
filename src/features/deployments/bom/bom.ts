@@ -1,4 +1,5 @@
 import "server-only";
+import { activeRackLines } from "./rackCosts";
 import { cacheLife, cacheTag } from "next/cache";
 import type { ClusterConfig } from "@/features/cluster/model/types";
 import { isUuid } from "@/features/zrm/access";
@@ -34,7 +35,7 @@ export async function getBom(deploymentId: string): Promise<Bom> {
   cacheTag(BOM_TAG, DB_TAG);
   if (!isUuid(deploymentId)) return EMPTY_BOM;
   const sql = db();
-  const [quotes, items, lines] = await Promise.all([
+  const [quotes, items, lines, phases] = await Promise.all([
     sql`
       select q.id, q.vendor, q.reference, q.quoted_on::text as quoted_on, q.valid_until::text as valid_until,
         q.quoted_total_usd::float8 as quoted_total_usd, q.data_room_file_id, q.notes,
@@ -62,8 +63,9 @@ export async function getBom(deploymentId: string): Promise<Bom> {
         and (slot_id is null or slot_id <> all(${RETIRED_SLOT_IDS}::text[]))
       order by position
     `,
+    sql`select id, nodes from deployment_phases where deployment_id = ${deploymentId}`,
   ]);
-  return {
+  const bom = {
     quotes: quotes.map(
       (row): Quote => ({
         id: String(row.id),
@@ -125,6 +127,8 @@ export async function getBom(deploymentId: string): Promise<Bom> {
       }),
     ),
   };
+  const sizes = phases.map((p) => ({ id: String(p.id), nodes: Number(p.nodes) }));
+  return { ...bom, lines: activeRackLines(bom.lines, sizes, bom.quotes, bom.items) };
 }
 
 /** Where a quote's file is: its uploaded blob, or the data room file it links. Null when it has neither. */

@@ -1,0 +1,43 @@
+import "./register.mjs";
+import { rackAllocations, rackSource } from "../../src/features/deployments/bom/rackCosts.ts";
+import { isRetiredSlot } from "../../src/features/deployments/bom/retiredSlots.ts";
+const { phasePlan } = await import("../../src/features/deployments/bom/phase.ts");
+const { configFromJson } = await import("../../src/features/cluster/model/url.ts");
+const { readConfiguration, readOverrides } = await import("../../src/features/deployments/config/catalog.ts");
+
+// Derived figures are separate from the untouched restore rows.
+export function activeReport(deployment, phases, quotes, items, lines) {
+  const sources = new Map(items.map((i) => {
+    const q = quotes.find((q) => q.id === i.quote_id);
+    return [i.id, rackSource(q.vendor, q.reference, i.description, i.part_number)];
+  }));
+  const active = [];
+  const racks = phases.map((phase) => {
+    const rows = lines.filter((l) => l.phase_id === phase.id && !isRetiredSlot(l.slot_id));
+    const allocated = rackAllocations(rows, phase.nodes, sources);
+    active.push(...allocated);
+    const { sizing } = phasePlan({
+      ...deployment, storageTbPerNode: Number(deployment.storage_tb_per_node), configuration: readConfiguration(deployment.configuration),
+    }, {
+      ...phase, clusterConfig: configFromJson(phase.cluster_config), clusterCopies: phase.cluster_copies,
+      configOverrides: readOverrides(phase.config_overrides),
+    });
+    const cabinets = allocated.filter((r) => r.slot_id === "cabinet");
+    const priced = cabinets.filter((r) => r.unit_usd != null);
+    return {
+      phase_id: phase.id, required: sizing.cabinets,
+      unquoted: Math.max(0, sizing.cabinets - priced.reduce((n, r) => n + Number(r.quantity), 0)),
+      allocations: cabinets.map((r) => ({
+        line_id: r.id, quantity: Number(r.quantity), unit_usd: r.unit_usd,
+        supplier: quotes.find((q) => q.id === items.find((i) => i.id === r.quote_item_id)?.quote_id)?.vendor ?? "Unquoted",
+      })),
+    };
+  });
+  return {
+    rack_cabinets: racks,
+    retired_bom_line_ids: lines.filter((l) => isRetiredSlot(l.slot_id)).map((l) => l.id),
+    active_bom_line_ids: active.map((l) => l.id),
+    active_bom_line_count: active.length,
+    bom_total_usd: Math.round(active.reduce((sum, r) => sum + Number(r.quantity) * Number(r.unit_usd ?? 0), 0) * 100) / 100,
+  };
+}

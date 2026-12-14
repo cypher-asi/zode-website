@@ -1,5 +1,6 @@
 "use client";
 
+import { rackSource } from "./rackCosts";
 import { Fragment, useMemo, useRef, useState, useTransition, type ReactElement } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -183,7 +184,7 @@ function LineRow({
           className={ui.input}
           inputMode="decimal"
           aria-label="Unit price"
-          placeholder="Included"
+          placeholder={line.slotId === "cabinet" ? "Unquoted" : "Included"}
           value={line.unitUsd}
           onChange={(event) => onChange({ unitUsd: event.target.value })}
         />
@@ -198,7 +199,7 @@ function LineRow({
           </button>
         ) : null}
       </td>
-      <td className={styles.nowrap}>{read.unitUsd === null ? "Included" : formatCents(lineUsd(read))}</td>
+      <td className={styles.nowrap}>{read.unitUsd === null ? (line.slotId === "cabinet" ? "Unquoted" : "Included") : formatCents(lineUsd(read))}</td>
       <td>
         <button type="button" className={ui.iconButton} aria-label="Remove line" onClick={onRemove}>
           {X_ICON}
@@ -262,6 +263,8 @@ export function BomEditor({ deployment, bom }: { deployment: Deployment; bom: Bo
         const sections = new Map<string, ItemGroup["items"]>();
         for (const item of bom.items) {
           if (item.quoteId !== quote.id) continue;
+          if (rackSource(quote.vendor, quote.reference, item.description, item.partNumber) &&
+              !bom.lines.some((line) => line.quoteItemId === item.id)) continue;
           const name = [item.partNumber, item.description].filter(Boolean).join(" · ") || "Untitled item";
           const price = item.unitUsd === null ? "included" : formatCents(item.unitUsd);
           sections.set(item.section, [
@@ -274,7 +277,7 @@ export function BomEditor({ deployment, bom }: { deployment: Deployment; bom: Bo
           items: options,
         }));
       }),
-    [bom.quotes, bom.items],
+    [bom.quotes, bom.items, bom.lines],
   );
 
   const updateLine = (key: number, patch: Partial<LineDraft>) =>
@@ -443,6 +446,7 @@ export function BomEditor({ deployment, bom }: { deployment: Deployment; bom: Bo
                                 </span>
                                 <span className={styles.sub}>{slotFill(row)}</span>
                                 <Status row={row} />
+                                {row.slot.id === "cabinet" && !row.lines.length ? <span className={styles.sub}>Supplier and price unquoted</span> : null}
                                 <button
                                   type="button"
                                   className={styles.inlineAction}
