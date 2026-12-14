@@ -9,6 +9,7 @@ import { TabLink } from "../DeploymentTabs";
 import { formatCount, formatUsd, plural } from "../format";
 import { platformLabel, type Deployment, type Phase } from "../types";
 import { STATUS_LABELS, phaseCoverage, type SlotCoverage } from "./coverage";
+import { priceBasis } from "./priceBasis";
 import { phaseBuilderHref, phaseLabel, phasePlan, type PhasePlan } from "./phase";
 import { SLOT_SECTIONS } from "./slots";
 import { formatCents, lineUsd, urlSite, type Bom, type BomLine, type Quote, type QuoteItem } from "./types";
@@ -84,13 +85,10 @@ interface Lookup {
   quotes: ReadonlyMap<string, Quote>;
 }
 
-const vendorOf = (line: BomLine, { items, quotes }: Lookup): string | null => {
-  const item = line.quoteItemId ? items.get(line.quoteItemId) : undefined;
-  return item ? (quotes.get(item.quoteId)?.vendor ?? null) : null;
-};
-
 function LineCells({ line, lookup }: { line: BomLine; lookup: Lookup }): ReactElement {
-  const vendor = vendorOf(line, lookup);
+  const item = line.quoteItemId ? lookup.items.get(line.quoteItemId) : undefined;
+  const quote = item ? lookup.quotes.get(item.quoteId) : undefined;
+  const basis = priceBasis(line, item, quote);
   return (
     <>
       <td data-text="">
@@ -99,10 +97,13 @@ function LineCells({ line, lookup }: { line: BomLine; lookup: Lookup }): ReactEl
         {line.notes ? <span className={styles.sub}>{line.notes}</span> : null}
         <ItemLink url={line.url} />
       </td>
-      <td data-text="">{vendor ?? <span className={styles.sub}>Not from a quote</span>}</td>
+      <td data-text="">
+        {quote?.vendor ?? <span className={styles.sub}>Not from a quote</span>}
+        {basis && <span className={styles.sub}>{basis}</span>}
+      </td>
       <td data-text="">{line.manufacturer}</td>
       <td className={styles.nowrap}>{qty(line.quantity)}</td>
-      <td className={styles.nowrap}>{line.unitUsd === null ? (line.slotId === "cabinet" ? "Unquoted" : "Included") : formatCents(line.unitUsd)}</td>
+      <td className={styles.nowrap}>{line.unitUsd === null ? "—" : formatCents(line.unitUsd)}</td>
       <td className={styles.nowrap}>{line.unitUsd === null ? "" : formatCents(lineUsd(line))}</td>
     </>
   );
@@ -160,6 +161,9 @@ function LineTable({
                     <th scope="row" data-text="" rowSpan={span} className={styles.slotCell}>
                       <SlotName row={row} />
                       <span className={styles.sub}>{slotFill(row)}</span>
+                      {row.required > row.filled && row.slot.unit !== "lot" && (
+                        <span className={styles.warn}>{qty(row.required - row.filled)} unallocated</span>
+                      )}
                     </th>
                   </>
                 );
@@ -168,7 +172,7 @@ function LineTable({
                     <tr key={row.slot.id} data-empty="">
                       {head}
                       <td data-text="" colSpan={6}>
-                        <span className={styles.sub}>{row.slot.id === "cabinet" ? "Supplier and unit price unquoted" : "Nothing in this slot"}</span>
+                        <span className={styles.sub}>{row.slot.id === "cabinet" ? "Supplier and unit price unquoted" : "Unpriced in BOM"}</span>
                       </td>
                     </tr>
                   );
@@ -261,6 +265,19 @@ function PhaseBom({
         ) : null}
       </div>
       {plan.model?.networkFit && <p className={plan.model.networkFit.shortfallU ? styles.warn : undefined}>{plan.model.networkFit.summary}</p>}
+      {cluster?.config.layout === "core" && nodes === 64 && (
+        <details>
+          <summary>CORE quote assumptions</summary>
+          <p>Coverage counts allocations, not confirmed prices. Pegatron 260903/1227 scales from 384 nodes
+            and 48 racks. Its six NVMe drives per node and four PDUs per rack have no standalone rates.
+            The rack package is excluded. Request separate pricing for gaps.</p>
+          <p>Computacenter v1.2 confirms detail rates, not availability. The $75,000 package for six cabinets,
+            12 PDUs and a console cannot be split. Ethernet cords have no detail rate. Front-end and WAN
+            optics need port and cable schedules; one lot does not mean one device.</p>
+          <p>The storage offer lists 12 EBoxes. Only design demand is allocated automatically;
+            verify usable capacity independently of modeled placement.</p>
+        </details>
+      )}
       {cluster && nodes !== phase.nodes ? (
         <p className={styles.warn}>
           The builder&apos;s cluster has {formatCount(nodes)} nodes and the phase {formatCount(phase.nodes)}. Set the
