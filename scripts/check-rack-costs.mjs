@@ -78,6 +78,28 @@ assert.equal(configFromJson({...model.config, rackU: 51}), null);
 assert.equal(activeReport({...deployment, name: "Other"}, [phase], quotes, items, legacy).rack_cabinets[0].design, undefined);
 assert.deepEqual(activeReport(deployment, [], [], [], []).rack_cabinets, []);
 const coverage = phaseCoverage(sizing, config, ui);
+// CORE's fixed elevations reserve no storage location. Demand is a quote gap,
+// not a reason to assume off-rack storage, draw power or charge installation.
+assert.deepEqual(design.storageRequirement, {
+  requestedTb: 128, requiredNodes: 8, installedTb: 0, installedNodes: 0,
+  placement: "unplaced", pricing: "unquoted",
+});
+assert.deepEqual([model.stats.requestedStorageTb, model.stats.requiredStorageNodes, model.stats.storageTb], [128, 8, 0]);
+assert.deepEqual([sizing.requestedStorageTb, sizing.requiredStorageNodes, sizing.storageNodes], [128, 8, 0]);
+const storage = coverage.slots.find(r => r.slot.id === "storage_node");
+assert.deepEqual([storage.required, storage.filled, storage.status, storage.usd], [8, 0, "missing", 0]);
+assert.match(storage.spec, /128 TB required; unplaced and unquoted/);
+assert.ok(!coverage.slots.some(r => r.slot.id === "storage_install"));
+const empty = activeReport({ ...deployment, storage_tb_per_node: 0 }, [phase], quotes, items, legacy);
+const emptyDesign = empty.rack_cabinets[0].design;
+assert.equal(emptyDesign.storageRequirement, undefined);
+assert.deepEqual(emptyDesign.racks, design.racks);
+assert.equal(empty.bom_total_usd, result.bom_total_usd);
+const other = phasePlan({ ...deployment, name: "Other", configuration: readConfiguration(deployment.configuration), storageTbPerNode: 4 },
+  { ...phase, clusterConfig: phase.cluster_config, clusterCopies: 1, configOverrides: {} });
+assert.equal(other.sizing.storageNodes, 8);
+assert.equal(other.sizing.requiredStorageNodes, 8);
+assert.ok(phaseCoverage(other.sizing, other.config, []).slots.some(r => r.slot.id === "storage_install"));
 assert.equal(coverage.slots.find((r) => r.slot.id === "cabinet").status, "missing");
 assert.equal(Math.round(coverage.totalUsd * 100), Math.round(result.bom_total_usd * 100));
 const manual = { phase_id: phase.id, slot_id: "cabinet", quantity: 6, unit_usd: 1000, id: "manual" };

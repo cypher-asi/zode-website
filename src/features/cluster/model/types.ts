@@ -125,6 +125,9 @@ export interface ClusterStats {
   /** Every GPU's rail bandwidth added up, Tb/s. */
   fabricTbps: number;
   railGbps: number;
+  requestedStorageTb: number;
+  requiredStorageNodes: number;
+  /** Usable capacity of placed NAS equipment only. */
   storageTb: number;
   leaves: number;
   spines: number;
