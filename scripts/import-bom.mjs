@@ -236,7 +236,9 @@ for (const quote of selected) {
   ]);
 }
 
-const cluster = { ...CLUSTER, nodes: phase.nodes };
+const { isCoreDeployment, coreSettings } = await import("../src/features/cluster/model/core.ts");
+const core = isCoreDeployment(deployment) && phase.nodes === 32;
+const cluster = { ...CLUSTER, nodes: phase.nodes, ...(core ? { layout: "core", rackU: coreSettings.rackU } : {}) };
 if (!phase.cluster_config && !DRY_RUN) {
   await sql`update deployment_phases set cluster_config = ${JSON.stringify(cluster)}::jsonb, cluster_copies = 1 where id = ${phase.id}`;
   console.log(`[bom:import] ${phaseName} set to the builder's ${phase.nodes}-node B300 cluster.`);
@@ -245,7 +247,7 @@ if (!phase.cluster_config && !DRY_RUN) {
 /** The configuration the quotes price, beyond what the deployment's columns hold: CLUSTER's racks and fabric, on VAST. */
 const QUOTED_CONFIG = {
   density: CLUSTER.density,
-  rackU: CLUSTER.rackU,
+  rackU: cluster.rackU,
   oversubscription: CLUSTER.oversubscription,
   storagePlatform: "vast",
 };
@@ -253,7 +255,7 @@ const unconfigured = !deployment.configuration || !Object.keys(deployment.config
 const configuration = unconfigured ? QUOTED_CONFIG : deployment.configuration;
 if (unconfigured && !DRY_RUN) {
   await sql`update deployments set configuration = ${JSON.stringify(QUOTED_CONFIG)}::jsonb where id = ${deployment.id}`;
-  console.log(`[bom:import] ${deployment.name} configured as the quotes price it.`);
+  console.log(`[bom:import] ${deployment.name} configured for ${cluster.rackU}U racks.`);
 }
 
 // How the phase's BOM, whatever's in it now, covers the slots its configuration needs.
@@ -266,6 +268,7 @@ const [saved] = await sql`select * from deployment_phases where id = ${phase.id}
 {
   const plan = phasePlan(
     {
+      id: deployment.id, name: deployment.name,
       platform: deployment.platform,
       cooling: deployment.cooling,
       networking: deployment.networking,

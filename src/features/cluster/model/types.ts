@@ -7,6 +7,7 @@ export type PlatformId = "b300" | "b200";
 export type FabricId = "infiniband" | "roce" | "ethernet";
 
 export interface ClusterConfig {
+  layout?: "core";
   platform: PlatformId;
   /** GPU nodes, one of `NODE_SIZES`. */
   nodes: number;
@@ -35,6 +36,11 @@ export type PartKind =
   | "nas"
   | "mgmt"
   | "manifold"
+  | "cdu"
+  | "pdu"
+  | "patching"
+  | "reserve"
+  | "inBand"
   | "panel";
 
 /** How parts are grouped for colour, visibility and the parts list. */
@@ -55,6 +61,9 @@ export interface RackPart {
 export type RackKind = "compute" | "network";
 
 export interface Rack {
+  rearPdus?: readonly string[];
+  capacityNote?: string;
+  powerNote?: string;
   id: string;
   name: string;
   kind: RackKind;

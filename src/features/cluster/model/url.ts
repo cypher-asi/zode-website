@@ -13,6 +13,7 @@ import type { ClusterConfig, FabricId, PlatformId } from "./types";
 
 /** Short query keys, so a shared link stays readable. */
 const KEYS = {
+  layout: "layout",
   platform: "gpu",
   nodes: "nodes",
   density: "density",
@@ -35,6 +36,7 @@ const pickId = <Id extends string>(raw: string | null, allowed: Record<Id, unkno
 export function configFromParams(params: URLSearchParams): ClusterConfig {
   const d = DEFAULT_CLUSTER;
   return {
+    ...(params.get(KEYS.layout) === "core" ? { layout: "core" as const } : {}),
     platform: pickId<PlatformId>(params.get(KEYS.platform), PLATFORMS, d.platform),
     nodes: pickNumber(params.get(KEYS.nodes), NODE_SIZES, d.nodes),
     density: pickNumber(params.get(KEYS.density), DENSITIES, d.density),
@@ -53,6 +55,7 @@ export function configFromJson(raw: unknown): ClusterConfig | null {
   const one = (value: unknown, allowed: readonly number[]) =>
     typeof value === "number" && allowed.includes(value) ? value : null;
   const config = {
+    ...(r.layout === "core" ? { layout: "core" as const } : {}),
     platform: typeof r.platform === "string" && Object.hasOwn(PLATFORMS, r.platform) ? (r.platform as PlatformId) : null,
     nodes: one(r.nodes, NODE_SIZES),
     density: one(r.density, DENSITIES),

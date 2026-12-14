@@ -93,7 +93,7 @@ export function hgxSizing(model: ClusterModel, c: ResolvedConfig, copies: number
     spines: x(model.stats.spines),
     hostLinks: x(model.stats.hostLinks),
     uplinks: x(model.stats.uplinks),
-    storageSwitches: n("storageSwitch"),
+    storageSwitches: c.layout === "core" ? n("inBand") : n("storageSwitch"),
     storageFabricSwitches: c.storageNetwork === "dedicated" ? n("storageSwitch") : 0,
     oob: n("oob"),
     edge: n("edge"),

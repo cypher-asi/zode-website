@@ -376,6 +376,7 @@ export function rackDesignHref(
   writeConfigParams(
     {
       ...DEFAULT_CLUSTER,
+      ...(c.layout ? { layout: c.layout } : {}),
       platform: share.platform,
       nodes: share.nodes,
       fabric: c.networking,

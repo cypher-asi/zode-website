@@ -80,6 +80,7 @@ const switchTransceivers = (s: Sizing, c: ResolvedConfig) =>
   when(c.optics !== "aoc" && c.optics !== "cpo", switchOptics(s.hostLinks, s.uplinks));
 const aocs = (s: Sizing, c: ResolvedConfig) => when(c.optics === "aoc", links(s));
 const fabricSwitches = (s: Sizing) => s.leaves + s.spines;
+const corePduSpec = "Per feed: 3 horizontal 2U + 2 rear 0U (100 A / 208 V) per compute rack; 60 kW target per network rack";
 const frontEndSwitches = (s: Sizing) => s.storageSwitches + s.storageFabricSwitches;
 const frontEndNics = (s: Sizing, c: ResolvedConfig) => s.nodes * (bill(c)?.frontEndNics ?? 1);
 
@@ -304,9 +305,9 @@ export const SLOTS: readonly Slot[] = [
     label: "Front-end and storage switches",
     labelFor: (c) => (c.storageNetwork === "dedicated" ? "Front-end switches" : "Front-end and storage switches"),
     unit: "each",
-    kinds: ["storageSwitch"],
+    kinds: ["storageSwitch", "inBand"],
     qty: (s) => s.storageSwitches,
-    spec: () => `${SUPPORT.storageSwitch.model}, MLAG pairs`,
+    spec: (c) => c.layout ? "SN5610, in-band Ethernet" : `${SUPPORT.storageSwitch.model}, MLAG pairs`,
   },
   {
     id: "storage_fabric_switch",
@@ -315,7 +316,7 @@ export const SLOTS: readonly Slot[] = [
     unit: "each",
     kinds: ["storageSwitch"],
     qty: (s) => s.storageFabricSwitches,
-    spec: () => `${SUPPORT.storageSwitch.model}, MLAG pairs, storage traffic only`,
+    spec: (c) => c.layout ? "SN5610, storage Ethernet" : `${SUPPORT.storageSwitch.model}, MLAG pairs, storage traffic only`,
   },
   {
     id: "storage_switch_power_cord",
@@ -419,7 +420,7 @@ export const SLOTS: readonly Slot[] = [
     unit: "each",
     kinds: ["mgmt"],
     qty: (s) => s.mgmt,
-    spec: () => "CPU-only control plane: head, login, provisioning and monitoring",
+    spec: (c) => c.layout ? "2U management server" : "CPU-only control plane: head, login, provisioning and monitoring",
   },
 
   // Racks, power and cooling
@@ -429,7 +430,7 @@ export const SLOTS: readonly Slot[] = [
     label: "Rack cabinets",
     unit: "each",
     qty: (s) => s.cabinets,
-    spec: (c) => `${c.rackU}U, 800 x 1200 mm${hgx(c) ? "" : ", network racks; the rack-scale systems bring their own"}`,
+    spec: (c) => c.layout ? "48U, 800 mm wide · 4 compute + NET-A/B · design requirement" : `${c.rackU}U, 800 x 1200 mm${hgx(c) ? "" : ", network racks; the rack-scale systems bring their own"}`,
   },
   {
     id: "rack_pdu_a",
@@ -437,17 +438,19 @@ export const SLOTS: readonly Slot[] = [
     label: "Rack PDUs, A feed",
     labelFor: (c) => (c.power === "2n" ? "Rack PDUs, A feed" : "Rack PDUs"),
     unit: "each",
+    kinds: ["pdu"],
     qty: (s) => s.feedPdus,
     spec: (c) =>
-      pduSpec(c, c.power === "2n" ? "enough per cabinet to carry it alone" : "one feed, enough per cabinet to carry it"),
+      c.layout ? corePduSpec : pduSpec(c, c.power === "2n" ? "enough per cabinet to carry it alone" : "one feed, enough per cabinet to carry it"),
   },
   {
     id: "rack_pdu_b",
     section: "rack",
     label: "Rack PDUs, B feed",
     unit: "each",
+    kinds: ["pdu"],
     qty: (s, c) => when(c.power === "2n", s.feedPdus),
-    spec: (c) => pduSpec(c, "matching the A feed, so either carries each cabinet alone"),
+    spec: (c) => c.layout ? corePduSpec : pduSpec(c, "matching the A feed, so either carries each cabinet alone"),
   },
   {
     id: "manifold",
@@ -460,6 +463,7 @@ export const SLOTS: readonly Slot[] = [
   },
   {
     id: "cdu",
+    kinds: ["cdu"],
     section: "rack",
     label: "In-rack CDUs",
     labelFor: (c) => (c.cdu === "in_row" ? "In-row CDUs" : "In-rack CDUs"),
@@ -473,7 +477,7 @@ export const SLOTS: readonly Slot[] = [
     spec: (c, s) =>
       c.cdu === "in_row"
         ? `About ${count(IN_ROW_CDU_KW)} kW each, N+1, for ${count(Math.round(s.computeKw))} kW of compute`
-        : "Liquid-to-liquid, one per compute rack",
+        : c.layout ? "KC0150, 4U at U01–04 per compute rack" : "Liquid-to-liquid, one per compute rack",
   },
   {
     id: "leak_detection",

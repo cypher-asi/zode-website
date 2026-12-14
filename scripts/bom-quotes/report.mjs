@@ -16,7 +16,7 @@ export function activeReport(deployment, phases, quotes, items, lines) {
     const rows = lines.filter((l) => l.phase_id === phase.id && !isRetiredSlot(l.slot_id));
     const allocated = rackAllocations(rows, phase.nodes, sources);
     active.push(...allocated);
-    const { sizing } = phasePlan({
+    const { sizing, config, model } = phasePlan({
       ...deployment, storageTbPerNode: Number(deployment.storage_tb_per_node), configuration: readConfiguration(deployment.configuration),
     }, {
       ...phase, clusterConfig: configFromJson(phase.cluster_config), clusterCopies: phase.cluster_copies,
@@ -25,6 +25,13 @@ export function activeReport(deployment, phases, quotes, items, lines) {
     const cabinets = allocated.filter((r) => r.slot_id === "cabinet");
     const priced = cabinets.filter((r) => r.unit_usd != null);
     return {
+      ...(config.layout === "core" ? {
+        design: { rackU: config.rackU, racks: model.racks.map((r) => ({
+          name: r.name, equipmentU: r.usedU, capacity: r.capacityNote, modeledKw: r.kw, powerBasis: r.powerNote,
+          rear0U: r.rearPdus, pdusPerFeed: r.pdusPerFeed,
+          placements: r.parts.map(({ label, model, uStart, uSize }) => ({ label, model, uStart, uSize })),
+        })) },
+      } : {}),
       phase_id: phase.id, required: sizing.cabinets,
       unquoted: Math.max(0, sizing.cabinets - priced.reduce((n, r) => n + Number(r.quantity), 0)),
       allocations: cabinets.map((r) => ({

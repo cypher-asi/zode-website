@@ -26,7 +26,7 @@ export function RackElevation({
   partExtra?: (part: RackPart) => ReactNode;
 }): ReactElement {
   const part = rack.parts.find((p) => p.id === partId) ?? null;
-  const used = rack.parts.reduce((n, p) => n + p.uSize, 0);
+  const used = rack.capacityNote ? rack.usedU : rack.parts.reduce((n, p) => n + p.uSize, 0);
 
   return (
     <aside className={styles.root} aria-label={`${rack.name} elevation`}>
@@ -44,7 +44,7 @@ export function RackElevation({
 
       <dl className={styles.facts}>
         <div>
-          <dt>Power</dt>
+          <dt>Modeled power</dt>
           <dd>{power(rack.kw)}</dd>
         </div>
         <div>
@@ -59,21 +59,24 @@ export function RackElevation({
         </div>
       </dl>
 
-      <div className={styles.elevation} style={{ "--units": rack.uHeight } as CSSProperties}>
+      {rack.capacityNote && <p className={styles.model}>{rack.capacityNote}</p>}
+      {rack.rearPdus && <p className={styles.model}>Rear 0U: {rack.rearPdus.join(", ")} · 100 A / 208 V each</p>}
+      {rack.powerNote && <p className={styles.model}>{rack.powerNote}</p>}
+      <div className={styles.elevation} data-core={rack.capacityNote ? true : undefined} style={{ "--units": rack.uHeight } as CSSProperties}>
         {rack.parts.map((p) => (
           <button
             key={p.id}
             type="button"
             className={styles.unit}
             data-layer={LAYER_OF[p.kind]}
-            data-short={p.uSize === 1 || undefined}
+            data-short={!rack.capacityNote && p.uSize === 1 || undefined}
             aria-label={`${p.label}, U${p.uStart}`}
             aria-pressed={p.id === partId}
             style={{ gridRow: `${rack.uHeight - (p.uStart + p.uSize - 1) + 1} / span ${p.uSize}` }}
             onClick={() => onSelectPart(p.id === partId ? null : p.id)}
           >
-            <span className={styles.unitNo}>U{p.uStart}</span>
-            <span className={styles.unitLabel}>{p.uSize > 1 ? p.label : KIND_LABELS[p.kind]}</span>
+            <span className={styles.unitNo}>U{p.uStart}{rack.capacityNote && p.uSize > 1 ? `–${p.uStart + p.uSize - 1}` : ""}</span>
+            <span className={styles.unitLabel}>{rack.capacityNote || p.uSize > 1 ? p.label : KIND_LABELS[p.kind]}</span>
           </button>
         ))}
       </div>

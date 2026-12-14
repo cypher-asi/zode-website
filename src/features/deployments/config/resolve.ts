@@ -1,3 +1,4 @@
+import { coreSettings, isCoreDeployment } from "@/features/cluster/model/core";
 import type { Deployment, Phase } from "../types";
 import {
   CONFIG_FIELDS,
@@ -11,7 +12,7 @@ import {
   type ResolvedConfig,
 } from "./catalog";
 
-export type ConfigSource = Pick<Deployment, "platform" | "cooling" | "networking" | "storageTbPerNode" | "configuration">;
+export type ConfigSource = Partial<Pick<Deployment, "id" | "name" | "nodes">> & Pick<Deployment, "platform" | "cooling" | "networking" | "storageTbPerNode" | "configuration">;
 
 /**
  * The configuration phase `phase` is built to: the deployment's, with what
@@ -21,7 +22,7 @@ export type ConfigSource = Pick<Deployment, "platform" | "cooling" | "networking
  */
 export function resolveConfig(
   d: ConfigSource,
-  phase?: Pick<Phase, "platform" | "configOverrides"> | null,
+  phase?: (Pick<Phase, "platform" | "configOverrides"> & Partial<Pick<Phase, "nodes">>) | null,
 ): ResolvedConfig {
   const platform = phase?.platform ?? d.platform;
   const c: ResolvedConfig = {
@@ -33,6 +34,9 @@ export function resolveConfig(
     platform,
   };
   if (SYSTEMS[platform].rackScale) c.cooling = "liquid_dtc";
+  if (isCoreDeployment(d) && (!phase || (phase.nodes === 32 && platform === "b300"))) {
+    return { ...c, ...coreSettings, layout: "core" };
+  }
   return c;
 }
 
