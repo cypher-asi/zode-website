@@ -549,18 +549,24 @@ export async function renderDeploymentPdf(
 
   if (config.layout === "core") {
     const plans = d.phases.map(phase => phasePlan(d, phase));
-    const fit = plans[0]?.model?.networkFit;
     w.facts("48U rack requirements", [
       ...plans.flatMap((plan, i) => {
         const phase = d.phases[i];
         const value = storageFact(plan, phase.id, audience, pricedStorage);
         const label = plans.length === 1 ? "Shared storage" : `Phase ${i + 1} storage`;
-        return value ? [{ label, value, wide: true }] : [];
+        const expansion = plan.model?.racks.find(r => r.name === "NET-C");
+        const fit = plan.model?.networkFit;
+        return [
+          ...(value ? [{ label, value, wide: true }] : []),
+          ...(fit && expansion ? [
+            { label: "NET-C", value: `${expansion.capacityNote}; ${expansion.kw.toFixed(1)} kW provisional, console TBD`, wide: true },
+            { label: `${plan.sizing.cabinets} racks`, value: `${plan.sizing.itKw.toFixed(1)} kW IT. ${fit.summary}`, wide: true },
+          ] : []),
+        ];
       }),
       { label: `${d.nodes / config.density} compute`, value: "U01-04 KC0150, U05-36 nodes, U37-48 PDUs; 4 rear 0U PDUs", wide: true },
       { label: "NET-A / NET-B", value: "37U equipment + 11U patching/reserve; U43-48 cable management", wide: true },
-      ...(fit ? [{ label: "Placement gap", value: fit.summary, wide: true }] : []),
-      { label: "Per network rack", value: "50.45 kW provisional equipment budget; 60 kW design target per path", wide: true },
+      { label: "Per network rack", value: "60 kW target per path; NET-A/B each budgeted at 50.45 kW", wide: true },
     ]);
   }
   w.rollout(d, today);

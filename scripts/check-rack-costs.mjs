@@ -53,7 +53,7 @@ for (const rack of model.racks) {
     assert.equal(part.uStart, next);
     next += part.uSize;
   }
-  assert.equal(next, 49);
+  assert.equal(next, rack.name === "NET-C" ? 24 : 49);
   if (rack.kind === "compute") {
     assert.equal(rack.usedU, 48);
     assert.deepEqual(rack.rearPdus, ["A1", "A2", "B1", "B2"]);
@@ -88,7 +88,7 @@ assert.deepEqual([model.stats.requestedStorageTb, model.stats.requiredStorageNod
 assert.deepEqual([sizing.requestedStorageTb, sizing.requiredStorageNodes, sizing.storageNodes], [128, 8, 0]);
 const storage = coverage.slots.find(r => r.slot.id === "storage_node");
 assert.deepEqual([storage.required, storage.filled, storage.status, storage.usd], [8, 0, "missing", 0]);
-assert.match(storage.spec, /128 TB required; unplaced and unquoted/);
+assert.match(storage.spec, /128 TB required; 0 of 8 placed/);
 assert.ok(!coverage.slots.some(r => r.slot.id === "storage_install"));
 const empty = activeReport({ ...deployment, storage_tb_per_node: 0 }, [phase], quotes, items, legacy);
 const emptyDesign = empty.rack_cabinets[0].design;
@@ -119,17 +119,17 @@ const upgraded = await coreUpgrade(original, [phase]);
 const { deployment: d64, phase: p64 } = upgraded;
 assert.equal(d64.name, "CORE - 64 Nodes");
 assert.equal(p64.cluster_config.nodes, 64);
-assert.equal(p64.mw, 0.97);
+assert.equal(p64.mw, 0.99);
 assert.equal(await coreUpgrade(d64, [p64]), null);
 assert.equal(await coreUpgrade(deployment, [phase]), null);
 assert.equal(await coreUpgrade(original, [phase, phase]), null);
 assert.equal(await coreUpgrade(original, [{ ...phase, cluster_copies: 2 }]), null);
 const plan64 = phasePlan(d64, { ...p64, clusterConfig: p64.cluster_config, clusterCopies: 1 });
 const { model: m64, sizing: s64 } = plan64;
-assert.deepEqual([s64.nodes, s64.gpus, s64.computeRacks, s64.networkRacks, s64.cabinets], [64, 512, 8, 2, 10]);
-assert.equal(s64.itKw, 966.8);
+assert.deepEqual([s64.nodes, s64.gpus, s64.computeRacks, s64.networkRacks, s64.cabinets], [64, 512, 8, 3, 11]);
+assert.equal(Number(s64.itKw.toFixed(1)), 989.8);
 assert.deepEqual([m64.hostLinks.length, s64.uplinks, s64.leaves, s64.spines], [512, 512, 8, 4]);
-assert.deepEqual(m64.racks.filter(r => r.kind === "network").map(r => r.name), ["NET-A", "NET-B"]);
+assert.deepEqual(m64.racks.filter(r => r.kind === "network").map(r => r.name), ["NET-A", "NET-B", "NET-C"]);
 for (const rack of m64.racks) {
   assert.equal(rack.uHeight, 48);
   if (rack.kind === "compute") assert.equal(rack.parts.filter(p => p.kind === "gpu").length, 8);
@@ -138,12 +138,12 @@ for (const rack of m64.racks) {
     assert.equal(part.uStart, next);
     next += part.uSize;
   }
-  assert.equal(next, 49);
+  assert.equal(next, rack.name === "NET-C" ? 24 : 49);
 }
 const fit = m64.networkFit;
-assert.deepEqual([fit.availableU, fit.reservedU, fit.equipmentU, fit.requiredU, fit.shortfallU], [96, 22, 74, 97, 23]);
-assert.equal(fit.unplaced.reduce((n, i) => n + i.quantity * i.unitU, 0), 23);
-assert.deepEqual([s64.requestedStorageTb, s64.requiredStorageNodes, s64.storageNodes], [256, 8, 0]);
+assert.deepEqual([fit.availableU, fit.reservedU, fit.equipmentU, fit.requiredU, fit.shortfallU], [144, 22, 97, 97, 0]);
+assert.equal(fit.unplaced.reduce((n, i) => n + i.quantity * i.unitU, 0), 0);
+assert.deepEqual([s64.requestedStorageTb, s64.requiredStorageNodes, s64.storageNodes], [256, 8, 8]);
 const link64 = rackDesignHref({ ...d64, phases: [p64] });
 assert.deepEqual(configFromParams(new URL(link64, "https://example.org").searchParams), m64.config);
 const history = quotes.filter(q => core.some(i => i.quote_id === q.id));
@@ -160,9 +160,9 @@ const backup = legacy.map(l => ({ ...l, superseded_at: bill.superseded.includes(
 const export64 = activeReport(d64, [p64], allQuotes, allItems, backup);
 const design64 = export64.rack_cabinets[0].design;
 assert.deepEqual(design64.networkFit, fit);
-assert.equal(design64.racks.length, 10);
-assert.equal(design64.storageRequirement.installedTb, 0);
-assert.equal(export64.rack_cabinets[0].unquoted, 10);
+assert.equal(design64.racks.length, 11);
+assert.equal(design64.storageRequirement.installedTb, 800);
+assert.equal(export64.rack_cabinets[0].unquoted, 11);
 assert.deepEqual(export64.active_bom_line_ids, placed.map(l => l.id));
 for (const item of allItems) {
   const rows = placed.filter(l => l.quote_item_id === item.id);
@@ -203,7 +203,7 @@ for (const [qty, status, text] of [[0, "unquoted", "unquoted"], [3, "unquoted", 
   const json = activeReport(d64, [p64], [], [], rows).rack_cabinets[0].design.storageRequirement;
   assert.deepEqual(json, storageRequirement(plan64, counts.get(p64.id)));
   assert.equal(json.pricing, status);
-  const physical = "256 TB required (8 nodes), unplaced; 0 TB installed";
+  const physical = "256 TB required (8 nodes), placed; 800 TB installed";
   assert.equal(storageFact(plan64, p64.id, "team", counts), `${physical}; ${text}`);
   assert.equal(storageFact(plan64, p64.id, "public", counts), physical);
   assert.equal(storageFact(plan64, p64.id, "team"), physical);
@@ -216,3 +216,24 @@ for (const storageTbPerNode of [0, 8]) {
   if (storageTbPerNode) assert.match(storageFact(plan, p64.id, "team", new Map()), /^512 TB required/);
   else assert.equal(storageFact(plan, p64.id, "team", new Map()), undefined);
 }
+
+assert.equal(export64.bom_total_usd, 40281358.20);
+assert.equal(design64.storageRequirement.pricing, "quoted");
+assert.equal(fit.freeU, 25);
+assert.deepEqual(fit.unplaced, []);
+assert.equal(new Set(m64.racks.map(r => `${r.row}:${r.slot}`)).size, 11);
+assert.equal(new Set(m64.racks.flatMap(r => r.parts.map(p => p.id))).size, m64.racks.flatMap(r => r.parts).length);
+assert.deepEqual([s64.oob, s64.fabricManagers, s64.edge, s64.firewalls], [10, 2, 2, 2]);
+assert.ok(m64.racks.every(r => r.feeds === 2 && r.pdusPerFeed === (r.kind === "compute" ? 5 : 2)));
+for (const r of m64.racks.filter(r => ["NET-A", "NET-B"].includes(r.name))) {
+  assert.deepEqual(r.parts.filter(p => ["reserve", "patching"].includes(p.kind)).map(p => [p.uStart, p.uSize]), [[1, 5], [43, 6]]);
+}
+const { buildCluster } = await import("../src/features/cluster/model/build.ts");
+const standalone = buildCluster(m64.config);
+assert.deepEqual(standalone.networkFit, fit);
+assert.equal(standalone.stats.itKw, s64.itKw);
+const overflow = buildCluster(m64.config, { storageNodes: 50 });
+assert.equal(overflow.networkFit.freeU, 0);
+assert.equal(overflow.networkFit.shortfallU, 50 - overflow.stats.storageTb / 100);
+assert.ok(overflow.networkFit.shortfallU > 0);
+assert.ok(overflow.racks.every(r => r.usedU <= 48));

@@ -118,7 +118,7 @@ export function ControlPanel({
         <Readouts
           items={[
             { label: "Compute racks", value: count(stats.computeRacks), detail: `${config.density} nodes each` },
-            { label: "Network racks", value: count(stats.networkRacks), detail: model.networkFit ? "NET-A and NET-B" : "Switches, storage and management" },
+            { label: "Network racks", value: count(stats.networkRacks), detail: model.networkFit ? "NET-A, NET-B and NET-C" : "Switches, storage and management" },
           ]}
         />
         {model.networkFit && <p>{model.networkFit.summary}</p>}
@@ -179,8 +179,8 @@ export function ControlPanel({
               ? [
                   {
                     label: "Storage nodes",
-                    value: count(stats.storageTb / SUPPORT.nas.usableTb),
-                    detail: model.networkFit ? `${stats.requiredStorageNodes} required, none placed` : `${SUPPORT.nas.usableTb} TB usable, ${SUPPORT.nas.uSize}U each`,
+                    value: count(stats.storageTb / (model.networkFit ? 100 : SUPPORT.nas.usableTb)),
+                    detail: model.networkFit ? `${stats.requiredStorageNodes} required, 100 TB usable per EBox` : `${SUPPORT.nas.usableTb} TB usable, ${SUPPORT.nas.uSize}U each`,
                   },
                   {
                     label: "Usable capacity",

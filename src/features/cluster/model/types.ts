@@ -38,6 +38,7 @@ export type PartKind =
   | "manifold"
   | "cdu"
   | "pdu"
+  | "console"
   | "patching"
   | "reserve"
   | "inBand"
@@ -142,6 +143,7 @@ export interface ClusterStats {
 export interface NetworkFit {
   availableU: number;
   reservedU: number;
+  freeU: number;
   equipmentU: number;
   requiredU: number;
   shortfallU: number;

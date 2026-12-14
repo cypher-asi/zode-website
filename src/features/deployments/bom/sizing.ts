@@ -40,7 +40,7 @@ export interface Sizing {
   fabricManagers: number;
   requestedStorageTb: number;
   requiredStorageNodes: number;
-  /** Placed nodes only: CORE has demand but no approved storage location. */
+  /** Placed nodes only, excluding any overflow. */
   storageNodes: number;
   mgmt: number;
   panels: number;

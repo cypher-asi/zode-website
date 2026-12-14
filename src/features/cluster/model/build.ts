@@ -1,5 +1,5 @@
 import { isCoreLayout } from "./core";
-import { coreCompute, coreNetwork, coreFit, networkTargetKw } from "./coreRacks";
+import { coreCompute, coreExpansion, coreOob, coreNetwork, coreFit, networkTargetKw } from "./coreRacks";
 import {
   FABRICS,
   GPUS_PER_NODE,
@@ -429,12 +429,14 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
     computeRack(config, i, i * config.density, Math.min(config.density, config.nodes - i * config.density)),
   );
   const network = core ? [coreNetwork(0), coreNetwork(1)] : networkRacks(config, shape, computeCount, counts);
+  const storageSwitches = storageSwitchesFor(config.nodes + nas * 4 + counts.mgmt);
+  if (fullCore) network.push(coreExpansion(counts, storageSwitches));
   const { racks, rows } = layout(config, core ? compute.map(coreCompute) : compute, network);
   const pdu = options.pdu ?? DEFAULT_PDU;
   const dualFeed = core || (options.dualFeed ?? true);
   for (const rack of racks) {
     const cords = rack.parts.reduce((sum, p) => sum + cordsOf(p.kind, config.platform, config.fabric), 0);
-    rack.pdusPerFeed = core && rack.kind === "compute" ? 5 : pdusPerFeed(core ? networkTargetKw : rack.kw, cords, pdu, dualFeed);
+    rack.pdusPerFeed = core && rack.kind === "compute" ? 5 : pdusPerFeed(core ? Math.max(networkTargetKw, rack.kw) : rack.kw, cords, pdu, dualFeed);
     rack.feeds = dualFeed ? 2 : 1;
   }
   const feedPdus = racks.reduce((sum, r) => sum + r.pdusPerFeed, 0);
@@ -497,7 +499,8 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
     row("edge", SUPPORT.edge.model, "HA pair"),
     row("firewall", SUPPORT.firewall.model, "HA pair"),
     row("ufm", SUPPORT.ufm.model, "HA pair"),
-    row("nas", SUPPORT.nas.model, storageTb ? `${storageTb.toLocaleString("en-US")} TB requested` : undefined),
+    row("console", "Serial console"),
+    row("nas", fullCore ? "VAST EBox" : SUPPORT.nas.model, storageTb ? `${storageTb.toLocaleString("en-US")} TB requested` : undefined),
     row("mgmt", core ? "2U management server" : SUPPORT.mgmt.model),
     {
       layer: "rack",
@@ -548,8 +551,7 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
     trayY,
     parts,
     networkFit: fullCore ? coreFit(network, {
-      ...counts, oob: computeCount + network.length,
-      storageSwitches: storageSwitchesFor(config.nodes + nas * 4 + counts.mgmt),
+      ...counts, oob: coreOob, storageSwitches,
     }) : undefined,
     stats: {
       nodes: config.nodes,
@@ -565,7 +567,7 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
       railGbps: platform.railGbps,
       requestedStorageTb: storageTb,
       requiredStorageNodes: nas,
-      storageTb: count("nas") * SUPPORT.nas.usableTb,
+      storageTb: count("nas") * (fullCore ? 100 : SUPPORT.nas.usableTb),
       leaves: shape.leaves,
       spines: shape.spines,
       switches,

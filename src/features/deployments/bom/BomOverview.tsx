@@ -260,7 +260,7 @@ function PhaseBom({
           </Link>
         ) : null}
       </div>
-      {plan.model?.networkFit && <p className={styles.warn}>{plan.model.networkFit.summary}</p>}
+      {plan.model?.networkFit && <p className={plan.model.networkFit.shortfallU ? styles.warn : undefined}>{plan.model.networkFit.summary}</p>}
       {cluster && nodes !== phase.nodes ? (
         <p className={styles.warn}>
           The builder&apos;s cluster has {formatCount(nodes)} nodes and the phase {formatCount(phase.nodes)}. Set the
