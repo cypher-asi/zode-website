@@ -26,7 +26,14 @@ export function activeReport(deployment, phases, quotes, items, lines) {
     const priced = cabinets.filter((r) => r.unit_usd != null);
     return {
       ...(config.layout === "core" ? {
-        design: { rackU: config.rackU, racks: model.racks.map((r) => ({
+        design: {
+          rackU: config.rackU,
+          ...(sizing.requiredStorageNodes ? { storageRequirement: {
+            requestedTb: sizing.requestedStorageTb, requiredNodes: sizing.requiredStorageNodes,
+            installedTb: model.stats.storageTb, installedNodes: sizing.storageNodes,
+            placement: "unplaced", pricing: "unquoted",
+          } } : {}),
+          racks: model.racks.map((r) => ({
           name: r.name, equipmentU: r.usedU, capacity: r.capacityNote, modeledKw: r.kw, powerBasis: r.powerNote,
           rear0U: r.rearPdus, pdusPerFeed: r.pdusPerFeed,
           placements: r.parts.map(({ label, model, uStart, uSize }) => ({ label, model, uStart, uSize })),

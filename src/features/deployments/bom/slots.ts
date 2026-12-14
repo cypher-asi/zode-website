@@ -389,10 +389,13 @@ export const SLOTS: readonly Slot[] = [
     label: "Storage nodes",
     unit: "each",
     kinds: ["nas"],
-    qty: (s) => s.storageNodes,
+    qty: (s) => s.requiredStorageNodes,
     spec: (c, s) => {
       const p = STORAGE_PLATFORMS[c.storagePlatform];
-      return `${p.node}, about ${count(p.usableTb)} TB usable each; ${count(s.nodes * c.storageTbPerNode)} TB needed`;
+      if (s.requiredStorageNodes > s.storageNodes) {
+        return `${p.node}; ${count(s.requestedStorageTb)} TB required; unplaced and unquoted; no installed capacity`;
+      }
+      return `${p.node}, about ${count(p.usableTb)} TB usable each; ${count(s.requestedStorageTb)} TB needed`;
     },
   },
   {

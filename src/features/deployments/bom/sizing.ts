@@ -38,6 +38,9 @@ export interface Sizing {
   edge: number;
   firewalls: number;
   fabricManagers: number;
+  requestedStorageTb: number;
+  requiredStorageNodes: number;
+  /** Placed nodes only: CORE has demand but no approved storage location. */
   storageNodes: number;
   mgmt: number;
   panels: number;
@@ -99,6 +102,8 @@ export function hgxSizing(model: ClusterModel, c: ResolvedConfig, copies: number
     edge: n("edge"),
     firewalls: n("firewall"),
     fabricManagers: n("ufm"),
+    requestedStorageTb: x(model.stats.nodes) * c.storageTbPerNode,
+    requiredStorageNodes: x(model.stats.requiredStorageNodes),
     storageNodes: n("nas"),
     mgmt: n("mgmt"),
     panels: n("panel"),
@@ -189,6 +194,8 @@ export function rackScaleSizing(nodes: number, c: ResolvedConfig): Sizing {
     edge,
     firewalls,
     fabricManagers,
+    requestedStorageTb: nodes * c.storageTbPerNode,
+    requiredStorageNodes: storageNodes,
     storageNodes,
     mgmt,
     panels: systemRacks + networkRacks,
