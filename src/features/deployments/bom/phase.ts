@@ -45,7 +45,7 @@ export function phaseCluster(d: ConfigSource, phase: PhaseSource): PhaseCluster 
   const c = resolveConfig(d, phase);
   if (!Object.hasOwn(PLATFORMS, c.platform)) return null;
   const saved = phase.clusterConfig;
-  const split = c.layout === "core" ? { size: 32, copies: 1 } : saved ? { size: saved.nodes, copies: phase.clusterCopies } : largestFitting(Math.max(phase.nodes, 1));
+  const split = c.layout === "core" ? { size: phase.nodes, copies: 1 } : saved ? { size: saved.nodes, copies: phase.clusterCopies } : largestFitting(Math.max(phase.nodes, 1));
   return {
     config: clusterConfigOf(c, split.size, saved?.rowLength ?? DEFAULT_CLUSTER.rowLength),
     copies: split.copies,

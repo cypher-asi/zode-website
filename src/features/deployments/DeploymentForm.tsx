@@ -60,16 +60,16 @@ const YES_NO = [
   { value: "yes", label: "Yes" },
 ];
 
-type Settings = DeploymentConfig & ColumnConfig;
+type Settings = DeploymentConfig & ColumnConfig & { coreNodes?: number };
 
 const settingsOf = (d?: Deployment): Settings =>
   d
-    ? { ...d.configuration, cooling: d.cooling, networking: d.networking, storageTbPerNode: d.storageTbPerNode, ...(isCoreDeployment(d) ? coreSettings : {}) }
+    ? { ...d.configuration, cooling: d.cooling, networking: d.networking, storageTbPerNode: d.storageTbPerNode, ...(isCoreDeployment(d) ? { ...coreSettings, coreNodes: d.nodes } : {}) }
     : { ...DEFAULT_CONFIG, cooling: "liquid_dtc", networking: "infiniband", storageTbPerNode: 4 };
 
 const sourceOf = (s: Settings, platform: Platform): ConfigSource => {
-  const { cooling, networking, storageTbPerNode, ...configuration } = s;
-  return { platform, cooling, networking, storageTbPerNode, configuration };
+  const { cooling, networking, storageTbPerNode, coreNodes, ...configuration } = s;
+  return { platform, cooling, networking, storageTbPerNode, configuration, ...(coreNodes ? { name: "CORE", nodes: coreNodes } : {}) };
 };
 
 /** What settings `s` build on `platform`. */

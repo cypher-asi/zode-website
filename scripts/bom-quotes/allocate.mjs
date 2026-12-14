@@ -68,3 +68,43 @@ export function apportion(need, quantities) {
   for (let k = 0; k < left; k++) parts[order[k][1]] += 1;
   return parts;
 }
+
+/** CORE uses the Computacenter hardware option, not AMAX's all-in network.
+ * Each physical item is consumed once, even when two slots share a SKU.
+ * Lot quantities retain the workbook's units; any existing lot wins outright.
+ */
+export function coreHardware(items, requirements, retained) {
+  const remaining = new Map(requirements.map(({ slot, qty }) => [slot.id, slot.unit === 'lot' ? Infinity : qty]));
+  const used = new Map();
+  for (const row of retained) {
+    const need = remaining.get(row.slot_id);
+    remaining.set(row.slot_id, need === Infinity ? 0 : (need ?? 0) - Number(row.quantity));
+    used.set(row.quote_item_id, (used.get(row.quote_item_id) ?? 0) + Number(row.quantity));
+  }
+  const result = [];
+  for (const item of items) {
+    const candidates = linesOf([item]);
+    // The detail sheet prices the XDR cords in two-packs. Slot units are
+    // single cords. Never infer pricing for the summary-only Ethernet cords.
+    if (item.partNumber === '930-9BPWA-00NA-000' && candidates.length && item.unitUsd != null) {
+      candidates[0].unit_usd = item.unitUsd / 2;
+      candidates[0].notes = 'Unit cost per cord; two per quoted XDR pack.';
+    }
+    if (item.partNumber?.startsWith('SN5610 /') && candidates.length) {
+      candidates.push({ ...candidates[0], slot_id: 'storage_fabric_switch' });
+    }
+    let available = Math.min(item.quantity, item.taken) - (used.get(item.id) ?? 0);
+    for (const line of candidates) {
+      const slot = line.slot_id;
+      // No standalone prices for the bundled network cabinets, PDUs or console.
+      if (!slot || slot === 'cabinet' || ['VP7N60AC', 'OM2232-L'].includes(item.partNumber)) continue;
+      const need = remaining.get(slot) ?? 0;
+      const quantity = Math.min(available, need, line.quantity);
+      if (quantity <= 0) continue;
+      result.push({ ...line, quantity });
+      remaining.set(slot, need - quantity);
+      available -= quantity;
+    }
+  }
+  return result;
+}

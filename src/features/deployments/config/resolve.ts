@@ -34,8 +34,9 @@ export function resolveConfig(
     platform,
   };
   if (SYSTEMS[platform].rackScale) c.cooling = "liquid_dtc";
-  if (isCoreDeployment(d) && (!phase || (phase.nodes === 32 && platform === "b300"))) {
-    return { ...c, ...coreSettings, layout: "core" };
+  if (isCoreDeployment(d) && (!phase || (phase.nodes === (d.nodes ?? 32) && platform === "b300"))) {
+    return { ...c, ...coreSettings, layout: "core",
+      ...(d.nodes === 64 ? { mgmtNodes: c.mgmtNodes || 6, storagePlatform: "vast" } : {}) };
   }
   return c;
 }

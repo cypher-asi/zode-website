@@ -139,7 +139,18 @@ export interface ClusterStats {
   footprintM2: number;
 }
 
+export interface NetworkFit {
+  availableU: number;
+  reservedU: number;
+  equipmentU: number;
+  requiredU: number;
+  shortfallU: number;
+  unplaced: { slot: string; label: string; quantity: number; unitU: number }[];
+  summary: string;
+}
+
 export interface ClusterModel {
+  networkFit?: NetworkFit;
   config: ClusterConfig;
   racks: Rack[];
   hostLinks: HostLink[];

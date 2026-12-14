@@ -111,3 +111,77 @@ assert.equal(rackAllocations(network, 32, sources).length, 3);
 assert.deepEqual(rackAllocations([...network, bundle], 64, sources), network);
 assert.ok(!rackAllocations([...network, manual], 64, sources).includes(bundle));
 console.log({ before, after: result.bom_total_usd, racks: result.rack_cabinets, gaps: coverage.slots.filter((r) => ["missing", "short"].includes(r.status)).map((r) => r.slot.id) });
+
+// Exercise the actual migration planner with a historical 32-node BOM.
+const { CORE_ID, coreUpgrade, coreBom } = await import("./bom-quotes/core-upgrade.mjs");
+const original = { ...deployment, id: CORE_ID };
+const upgraded = await coreUpgrade(original, [phase]);
+const { deployment: d64, phase: p64 } = upgraded;
+assert.equal(d64.name, "CORE - 64 Nodes");
+assert.equal(p64.cluster_config.nodes, 64);
+assert.equal(p64.mw, 0.97);
+assert.equal(await coreUpgrade(d64, [p64]), null);
+assert.equal(await coreUpgrade(deployment, [phase]), null);
+assert.equal(await coreUpgrade(original, [phase, phase]), null);
+assert.equal(await coreUpgrade(original, [{ ...phase, cluster_copies: 2 }]), null);
+const plan64 = phasePlan(d64, { ...p64, clusterConfig: p64.cluster_config, clusterCopies: 1 });
+const { model: m64, sizing: s64 } = plan64;
+assert.deepEqual([s64.nodes, s64.gpus, s64.computeRacks, s64.networkRacks, s64.cabinets], [64, 512, 8, 2, 10]);
+assert.equal(s64.itKw, 966.8);
+assert.deepEqual([m64.hostLinks.length, s64.uplinks, s64.leaves, s64.spines], [512, 512, 8, 4]);
+assert.deepEqual(m64.racks.filter(r => r.kind === "network").map(r => r.name), ["NET-A", "NET-B"]);
+for (const rack of m64.racks) {
+  assert.equal(rack.uHeight, 48);
+  if (rack.kind === "compute") assert.equal(rack.parts.filter(p => p.kind === "gpu").length, 8);
+  let next = 1;
+  for (const part of rack.parts) {
+    assert.equal(part.uStart, next);
+    next += part.uSize;
+  }
+  assert.equal(next, 49);
+}
+const fit = m64.networkFit;
+assert.deepEqual([fit.availableU, fit.reservedU, fit.equipmentU, fit.requiredU, fit.shortfallU], [96, 22, 74, 97, 23]);
+assert.equal(fit.unplaced.reduce((n, i) => n + i.quantity * i.unitU, 0), 23);
+assert.deepEqual([s64.requestedStorageTb, s64.requiredStorageNodes, s64.storageNodes], [256, 8, 0]);
+const link64 = rackDesignHref({ ...d64, phases: [p64] });
+assert.deepEqual(configFromParams(new URL(link64, "https://example.org").searchParams), m64.config);
+const history = quotes.filter(q => core.some(i => i.quote_id === q.id));
+const sourceItems = history.flatMap(q => core.filter(i => i.quote_id === q.id).map((i, position) => ({ ...i, position, unit_usd: i.unitUsd })));
+const bill = await coreBom(upgraded, history, sourceItems, legacy);
+assert.equal(bill.additions.length, 1);
+assert.equal(bill.additions[0].quoted_total_usd, 11870660.51);
+assert.equal(bill.retained.length, 0);
+assert.equal(bill.superseded.length, active.length);
+const allQuotes = history.concat(bill.additions);
+const allItems = sourceItems.concat(bill.rows);
+const placed = bill.allocations.map((l, i) => ({ ...l, id: `new-${i}`, phase_id: phase.id }));
+const backup = legacy.map(l => ({ ...l, superseded_at: bill.superseded.includes(l.id) ? "archived" : null })).concat(placed);
+const export64 = activeReport(d64, [p64], allQuotes, allItems, backup);
+const design64 = export64.rack_cabinets[0].design;
+assert.deepEqual(design64.networkFit, fit);
+assert.equal(design64.racks.length, 10);
+assert.equal(design64.storageRequirement.installedTb, 0);
+assert.equal(export64.rack_cabinets[0].unquoted, 10);
+assert.deepEqual(export64.active_bom_line_ids, placed.map(l => l.id));
+for (const item of allItems) {
+  const rows = placed.filter(l => l.quote_item_id === item.id);
+  assert.ok(rows.reduce((n, l) => n + l.quantity, 0) <= item.quantity);
+  if (item.excluded || item.quote_id === "amax-730240") assert.equal(rows.length, 0);
+}
+assert.ok(placed.every(l => l.slot_id && !isRetiredSlot(l.slot_id) && l.slot_id !== "cabinet"));
+const coverage64 = phaseCoverage(s64, plan64.config, placed.map(l => ({ ...l, slotId: l.slot_id, unitUsd: l.unit_usd })));
+assert.equal(Math.round(coverage64.totalUsd * 100), Math.round(export64.bom_total_usd * 100));
+for (const gap of fit.unplaced) {
+  const slot = coverage64.slots.find(r => r.slot.id === gap.slot);
+  assert.equal(slot.required - slot.filled, gap.quantity);
+}
+const manual64 = { ...manual, slot_id: "fabric_switch", quantity: 3 };
+const edited = await coreBom(upgraded, history, sourceItems, [...legacy, manual64]);
+assert.deepEqual(edited.retained, [manual64]);
+assert.equal(edited.allocations.find(l => l.slot_id === "fabric_switch").quantity, 9);
+const override = legacy.map(l => l.slot_id === "gpu_node" ? { ...l, unit_usd: 123 } : l);
+const repriced = await coreBom(upgraded, history, sourceItems, override);
+assert.equal(repriced.retained[0].unit_usd, 123);
+assert.equal(repriced.allocations.find(l => l.slot_id === "gpu_node").quantity, 32);
+console.log({ core64: export64.bom_total_usd, fit: fit.summary, gaps: coverage64.slots.filter(s => s.required > s.filled).map(s => [s.slot.id, s.required - s.filled]) });

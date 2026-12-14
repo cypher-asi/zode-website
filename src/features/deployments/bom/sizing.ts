@@ -82,6 +82,8 @@ export function hgxSizing(model: ClusterModel, c: ResolvedConfig, copies: number
   for (const rack of model.racks) for (const part of rack.parts) counts.set(part.kind, (counts.get(part.kind) ?? 0) + 1);
   const n = (kind: PartKind) => (counts.get(kind) ?? 0) * copies;
   const x = (value: number) => value * copies;
+  // The BOM retains unmet demand. Only physical placements draw power.
+  const gap = (slot: string) => x(model.networkFit?.unplaced.find(item => item.slot === slot)?.quantity ?? 0);
   const liquid = c.cooling === "liquid_dtc";
   const computeKw = model.racks.filter((r) => r.kind === "compute").reduce((sum, r) => sum + r.kw, 0);
   return {
@@ -97,15 +99,15 @@ export function hgxSizing(model: ClusterModel, c: ResolvedConfig, copies: number
     hostLinks: x(model.stats.hostLinks),
     uplinks: x(model.stats.uplinks),
     storageSwitches: c.layout === "core" ? n("inBand") : n("storageSwitch"),
-    storageFabricSwitches: c.storageNetwork === "dedicated" ? n("storageSwitch") : 0,
-    oob: n("oob"),
-    edge: n("edge"),
-    firewalls: n("firewall"),
-    fabricManagers: n("ufm"),
+    storageFabricSwitches: c.storageNetwork === "dedicated" ? n("storageSwitch") + gap("storage_fabric_switch") : 0,
+    oob: n("oob") + gap("oob_switch"),
+    edge: n("edge") + gap("edge_router"),
+    firewalls: n("firewall") + gap("firewall"),
+    fabricManagers: n("ufm") + gap("fabric_manager"),
     requestedStorageTb: x(model.stats.nodes) * c.storageTbPerNode,
     requiredStorageNodes: x(model.stats.requiredStorageNodes),
     storageNodes: n("nas"),
-    mgmt: n("mgmt"),
+    mgmt: n("mgmt") + gap("mgmt_server"),
     panels: n("panel"),
     manifolds: liquid ? n("manifold") : 0,
     computeKw: x(computeKw),

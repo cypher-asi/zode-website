@@ -69,7 +69,7 @@ export function ControlPanel({
         <Readouts
           items={[
             { label: "GPUs", value: count(stats.gpus), detail: "8 per node" },
-            { label: "IT power", value: power(stats.itKw), detail: "Compute, network and storage" },
+            { label: "IT power", value: power(stats.itKw), detail: model.networkFit ? "Placed equipment only" : "Compute, network and storage" },
           ]}
         />
         {free ? (
@@ -118,9 +118,10 @@ export function ControlPanel({
         <Readouts
           items={[
             { label: "Compute racks", value: count(stats.computeRacks), detail: `${config.density} nodes each` },
-            { label: "Network racks", value: count(stats.networkRacks), detail: "Switches, storage and management" },
+            { label: "Network racks", value: count(stats.networkRacks), detail: model.networkFit ? "NET-A and NET-B" : "Switches, storage and management" },
           ]}
         />
+        {model.networkFit && <p>{model.networkFit.summary}</p>}
       </Section>
 
       <Section index={3} title="Network">
@@ -179,7 +180,7 @@ export function ControlPanel({
                   {
                     label: "Storage nodes",
                     value: count(stats.storageTb / SUPPORT.nas.usableTb),
-                    detail: `${SUPPORT.nas.usableTb} TB usable, ${SUPPORT.nas.uSize}U each`,
+                    detail: model.networkFit ? `${stats.requiredStorageNodes} required, none placed` : `${SUPPORT.nas.usableTb} TB usable, ${SUPPORT.nas.uSize}U each`,
                   },
                   {
                     label: "Usable capacity",

@@ -15,11 +15,8 @@
  * `--quotes=<seed_key>,...`. Without it, the Pegatron (260806/1812) and
  * Computacenter (64-node) quotes go to the "Chicago · 801 S Canal"
  * deployment's first B300 phase, unless `--deployment=<id>` and
- * `--phase=<id>` name one. "CORE - 32 Nodes" takes Pegatron 260903/1227 and
- * AMAX 730240:
- *
- *   ... scripts/import-bom.mjs --deployment=78ee53be-95d8-42f4-9424-f673a3770f9b \
- *         --quotes=pegatron-260903-1227,amax-730240
+ * `--phase=<id>` name one. The default CORE deployment uses the
+ * scoped, demand-limited upgrade in db:migrate, not this additive importer.
  *
  * A section with `per` scales to the phase's nodes at the quoted unit
  * prices, and the script stops before writing anything when the phase's
@@ -79,6 +76,11 @@ if (!deployment) {
   process.exit(1);
 }
 
+const { CORE_ID } = await import("./bom-quotes/core-upgrade.mjs");
+if (deployment.id === CORE_ID && deployment.nodes === 64) {
+  console.log("[bom:import] CORE 64 uses db:migrate. Skipping additive quotes to preserve existing allocations.");
+  process.exit(0);
+}
 const phaseId = arg("phase");
 const phases = await sql`
   select id, name, platform, nodes, cluster_config from deployment_phases
@@ -237,7 +239,7 @@ for (const quote of selected) {
 }
 
 const { isCoreDeployment, coreSettings } = await import("../src/features/cluster/model/core.ts");
-const core = isCoreDeployment(deployment) && phase.nodes === 32;
+const core = isCoreDeployment(deployment) && phase.nodes === deployment.nodes;
 const cluster = { ...CLUSTER, nodes: phase.nodes, ...(core ? { layout: "core", rackU: coreSettings.rackU } : {}) };
 if (!phase.cluster_config && !DRY_RUN) {
   await sql`update deployment_phases set cluster_config = ${JSON.stringify(cluster)}::jsonb, cluster_copies = 1 where id = ${phase.id}`;
@@ -268,7 +270,7 @@ const [saved] = await sql`select * from deployment_phases where id = ${phase.id}
 {
   const plan = phasePlan(
     {
-      id: deployment.id, name: deployment.name,
+      id: deployment.id, name: deployment.name, nodes: deployment.nodes,
       platform: deployment.platform,
       cooling: deployment.cooling,
       networking: deployment.networking,
@@ -289,7 +291,7 @@ const [saved] = await sql`select * from deployment_phases where id = ${phase.id}
       from deployment_bom_lines l
       left join deployment_quote_items i on i.id = l.quote_item_id
       left join deployment_quotes q on q.id = i.quote_id
-      where l.phase_id = ${phase.id}`
+      where l.phase_id = ${phase.id} and l.superseded_at is null`
   );
   const sources = new Map(stored.map((r) => [r.quote_item_id, rackSource(r.vendor ?? "", r.reference, r.source_description, r.source_part)]));
   const active = rackAllocations(stored, phase.nodes, sources).map((r) => ({ id: r.id, slotId: r.slot_id, quantity: r.quantity, unitUsd: r.unit_usd, seedKey: r.seed_key }));
