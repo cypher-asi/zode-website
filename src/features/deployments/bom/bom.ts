@@ -3,6 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import type { ClusterConfig } from "@/features/cluster/model/types";
 import { isUuid } from "@/features/zrm/access";
 import { DB_TAG, db } from "@/lib/db";
+import { RETIRED_SLOT_IDS } from "./retiredSlots";
 import { EMPTY_BOM, type Bom, type BomLine, type Quote, type QuoteItem } from "./types";
 
 /** Every BOM read is cached under this tag, which saving updates. */
@@ -58,6 +59,7 @@ export async function getBom(deploymentId: string): Promise<Bom> {
         quantity::float8 as quantity, unit_usd::float8 as unit_usd, notes, url
       from deployment_bom_lines
       where deployment_id = ${deploymentId}
+        and (slot_id is null or slot_id <> all(${RETIRED_SLOT_IDS}::text[]))
       order by position
     `,
   ]);
@@ -279,7 +281,7 @@ export async function deleteQuote(deploymentId: string, quoteId: string): Promis
 }
 
 /**
- * Replaces the deployment's BOM lines. A line's phase must be the
+ * Replaces only visible BOM lines, preserving retired allocations. A line's phase must be the
  * deployment's, and its quote item is kept only when it's one of the
  * deployment's quotes'.
  */
@@ -299,7 +301,8 @@ export async function saveBomLines(deploymentId: string, lines: readonly BomLine
     url: line.url,
   }));
   await sql.transaction([
-    sql`delete from deployment_bom_lines where deployment_id = ${deploymentId}`,
+    sql`delete from deployment_bom_lines where deployment_id = ${deploymentId}
+      and (slot_id is null or slot_id <> all(${RETIRED_SLOT_IDS}::text[]))`,
     sql`
       insert into deployment_bom_lines (
         deployment_id, phase_id, slot_id, position, quote_item_id, part_number, manufacturer, description,

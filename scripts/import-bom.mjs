@@ -36,6 +36,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { registerHooks } from "node:module";
+import { RETIRED_SLOT_IDS, isRetiredSlot } from "../src/features/deployments/bom/retiredSlots.ts";
 import { neon } from "@neondatabase/serverless";
 
 const SRC = new URL("../src/", import.meta.url);
@@ -219,6 +220,7 @@ for (const quote of selected) {
             set manufacturer = coalesce(l.manufacturer, i.manufacturer), url = coalesce(l.url, i.url)
             from deployment_quote_items i
             where i.id = l.quote_item_id and i.quote_id = ${seededId}
+              and (l.slot_id is null or l.slot_id <> all(${RETIRED_SLOT_IDS}::text[]))
               and ((l.manufacturer is null and i.manufacturer is not null) or (l.url is null and i.url is not null))
             returning l.id`,
         ]);
@@ -252,7 +254,8 @@ for (const quote of selected) {
     notes: [i.notes, i.excluded ? `Left out of the BOM: ${i.excluded}` : null].filter(Boolean).join(" ") || null,
     url: i.url,
   }));
-  const lineRows = linesOf(items).map((l) => ({ ...l, position: linePosition++ }));
+  // Filter after allocation: never redistribute retired costs or turn them into Other.
+  const lineRows = linesOf(items).filter((l) => !isRetiredSlot(l.slot_id)).map((l) => ({ ...l, position: linePosition++ }));
 
   console.log(
     `[bom:import] ${quote.vendor} ${quote.reference}: ${itemRows.length} items, ${money(quotedUsd)} as quoted; ` +
@@ -366,7 +369,7 @@ const [saved] = await sql`select * from deployment_phases where id = ${phase.id}
       left join deployment_quotes q on q.id = i.quote_id
       where l.phase_id = ${phase.id}`
   ).map((r) => ({ id: r.id, slotId: r.slot_id, quantity: r.quantity, unitUsd: r.unit_usd, seedKey: r.seed_key }));
-  const lines = [...stored, ...planned];
+  const lines = [...stored.filter((l) => !isRetiredSlot(l.slotId)), ...planned];
 
   // A 64-node fabric quote's lines grow with the cluster, so they take what the phase's fabric needs.
   const resized = [];
