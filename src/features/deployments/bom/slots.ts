@@ -426,7 +426,7 @@ export const SLOTS: readonly Slot[] = [
   {
     id: "cabinet",
     section: "rack",
-    label: "Cabinets",
+    label: "Rack cabinets",
     unit: "each",
     qty: (s) => s.cabinets,
     spec: (c) => `${c.rackU}U, 800 x 1200 mm${hgx(c) ? "" : ", network racks; the rack-scale systems bring their own"}`,

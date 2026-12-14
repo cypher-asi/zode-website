@@ -35,24 +35,11 @@
  * BOM up first with scripts/export-bom.mjs.
  */
 import { randomUUID } from "node:crypto";
-import { registerHooks } from "node:module";
+import { itemsOf, linesOf, apportion } from "./bom-quotes/allocate.mjs";
+import "./bom-quotes/register.mjs";
+import { rackAllocations, rackSource } from "../src/features/deployments/bom/rackCosts.ts";
 import { RETIRED_SLOT_IDS, isRetiredSlot } from "../src/features/deployments/bom/retiredSlots.ts";
 import { neon } from "@neondatabase/serverless";
-
-const SRC = new URL("../src/", import.meta.url);
-
-// The app's TypeScript imports omit the extension and use the `@/` alias, as the bundler allows.
-registerHooks({
-  resolve(specifier, context, next) {
-    const target = specifier.startsWith("@/") ? new URL(specifier.slice(2), SRC).href : specifier;
-    try {
-      return next(target, context);
-    } catch (error) {
-      if (/^(\.|file:)/.test(target) && !/\.[cm]?[jt]s$/.test(target)) return next(`${target}.ts`, context);
-      throw error;
-    }
-  },
-});
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -120,61 +107,6 @@ if (fractional.length) {
   process.exit(1);
 }
 
-/**
- * The quote's lines as price-list items at the quantities it prices, each
- * with what the phase takes of it: `taken`, scaled from the quote's own
- * cluster for a section with `per`.
- */
-function itemsOf(quote) {
-  return quote.sections.flatMap((section) => {
-    const quoted = section.per?.quoted ?? 1;
-    const taken = section.per?.phase(phase.nodes) ?? 1;
-    return section.lines.map((l) => ({
-      ...l,
-      id: randomUUID(),
-      section: section.title,
-      manufacturer: "mfr" in l ? l.mfr : (section.manufacturer ?? null),
-      url: "url" in l ? l.url : (section.url ?? null),
-      quantity: l.quantity * quoted,
-      taken: l.quantity * taken,
-    }));
-  });
-}
-
-/**
- * The phase's BOM lines from the quote's items: one for each slot an item
- * fills, in slot units, and one for a priced item the BOM keeps that fills
- * none. An item the BOM leaves out, or that's priced inside another and
- * fills no slot, has no line.
- */
-function linesOf(items) {
-  return items.flatMap((i) => {
-    if (i.excluded) return [];
-    const base = {
-      quote_item_id: i.id,
-      part_number: i.partNumber,
-      manufacturer: i.manufacturer,
-      description: i.description,
-      notes: i.notes ?? null,
-      url: i.url,
-    };
-    const fills = Object.entries(i.fills);
-    if (!fills.length) return i.unitUsd === null ? [] : [{ ...base, slot_id: null, quantity: i.taken, unit_usd: i.unitUsd }];
-    if (i.split) {
-      const parts = apportion(i.taken, fills.map(([, units]) => units));
-      return fills
-        .map(([slot_id], k) => ({ ...base, slot_id, quantity: parts[k], unit_usd: i.unitUsd }))
-        .filter((l) => l.quantity > 0);
-    }
-    return fills.map(([slot_id, units]) => ({
-      ...base,
-      slot_id,
-      quantity: i.taken * units,
-      unit_usd: i.unitUsd === null ? null : i.unitUsd / units,
-    }));
-  });
-}
-
 const lineUsd = (l) => (l.unit_usd === null ? 0 : l.quantity * l.unit_usd);
 const sumUsd = (rows, usd) => rows.reduce((sum, r) => sum + usd(r), 0);
 const money = (v) => v.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -196,7 +128,7 @@ let failed = false;
 const planned = [];
 
 for (const quote of selected) {
-  const items = itemsOf(quote);
+  const items = itemsOf(quote, phase.nodes);
   const seededId = seeded.get(quote.seed_key);
   if (seededId) {
     // Quotes imported before items had a manufacturer or link get them, matched on part number and description;
@@ -255,7 +187,8 @@ for (const quote of selected) {
     url: i.url,
   }));
   // Filter after allocation: never redistribute retired costs or turn them into Other.
-  const lineRows = linesOf(items).filter((l) => !isRetiredSlot(l.slot_id)).map((l) => ({ ...l, position: linePosition++ }));
+  const sources = new Map(items.map((i) => [i.id, rackSource(quote.vendor, quote.reference, i.description, i.partNumber)]));
+  const lineRows = rackAllocations(linesOf(items).filter((l) => !isRetiredSlot(l.slot_id)), phase.nodes, sources).map((l) => ({ ...l, position: linePosition++ }));
 
   console.log(
     `[bom:import] ${quote.vendor} ${quote.reference}: ${itemRows.length} items, ${money(quotedUsd)} as quoted; ` +
@@ -323,20 +256,6 @@ if (unconfigured && !DRY_RUN) {
   console.log(`[bom:import] ${deployment.name} configured as the quotes price it.`);
 }
 
-/**
- * `need` split across `quantities` in their proportions, in whole units,
- * largest remainders first, so the parts add up to `need`.
- */
-function apportion(need, quantities) {
-  const total = quantities.reduce((sum, q) => sum + q, 0);
-  const exact = quantities.map((q) => (total ? (need * q) / total : need / quantities.length));
-  const parts = exact.map(Math.floor);
-  const order = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]);
-  const left = need - parts.reduce((sum, p) => sum + p, 0);
-  for (let k = 0; k < left; k++) parts[order[k][1]] += 1;
-  return parts;
-}
-
 // How the phase's BOM, whatever's in it now, covers the slots its configuration needs.
 const { configFromJson } = await import("../src/features/cluster/model/url.ts");
 const { phasePlan } = await import("../src/features/deployments/bom/phase.ts");
@@ -363,13 +282,15 @@ const [saved] = await sql`select * from deployment_phases where id = ${phase.id}
   );
   const stored = (
     await sql`
-      select l.id, l.slot_id, l.quantity::float8 as quantity, l.unit_usd::float8 as unit_usd, q.seed_key
+      select l.id, l.slot_id, l.part_number, l.description, l.manufacturer, l.quote_item_id, q.vendor, q.reference, i.description as source_description, i.part_number as source_part, l.quantity::float8 as quantity, l.unit_usd::float8 as unit_usd, q.seed_key
       from deployment_bom_lines l
       left join deployment_quote_items i on i.id = l.quote_item_id
       left join deployment_quotes q on q.id = i.quote_id
       where l.phase_id = ${phase.id}`
-  ).map((r) => ({ id: r.id, slotId: r.slot_id, quantity: r.quantity, unitUsd: r.unit_usd, seedKey: r.seed_key }));
-  const lines = [...stored.filter((l) => !isRetiredSlot(l.slotId)), ...planned];
+  );
+  const sources = new Map(stored.map((r) => [r.quote_item_id, rackSource(r.vendor ?? "", r.reference, r.source_description, r.source_part)]));
+  const active = rackAllocations(stored, phase.nodes, sources).map((r) => ({ id: r.id, slotId: r.slot_id, quantity: r.quantity, unitUsd: r.unit_usd, seedKey: r.seed_key }));
+  const lines = [...active.filter((l) => !isRetiredSlot(l.slotId)), ...planned];
 
   // A 64-node fabric quote's lines grow with the cluster, so they take what the phase's fabric needs.
   const resized = [];

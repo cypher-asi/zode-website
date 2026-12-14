@@ -1,5 +1,6 @@
 "use server";
 
+import { activeRackLines } from "./rackCosts";
 import { refresh, updateTag } from "next/cache";
 import { isSlotId, slotById } from "./slots";
 import { configFromJson } from "@/features/cluster/model/url";
@@ -177,12 +178,16 @@ export async function saveBomLinesAction(deploymentId: string, payload: unknown)
   if (raw.length > MAX_LINES) return { error: `A BOM can have at most ${MAX_LINES} lines.` };
 
   const phases = new Set(deployment.phases.map((phase) => phase.id));
-  const items = new Set((await getBom(deployment.id)).items.map((item) => item.id));
+  const bom = await getBom(deployment.id);
+  const items = new Set(bom.items.map((item) => item.id));
   let lines: BomLineInput[];
   try {
     lines = raw.map((line, i) => readLine(line, i, phases, items));
   } catch (error) {
     return { error: error instanceof Error ? error.message : "The BOM couldn't be read." };
+  }
+  if (activeRackLines(lines, deployment.phases, bom.quotes, bom.items).length !== lines.length) {
+    return { error: "Remove unsupported rack allocations or the overlapping network package before saving." };
   }
   await saveBomLines(deployment.id, lines);
   updateTag(BOM_TAG);

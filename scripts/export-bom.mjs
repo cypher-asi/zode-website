@@ -10,7 +10,7 @@
  * Without `--out` the JSON goes to stdout.
  */
 import { writeFile } from "node:fs/promises";
-import { isRetiredSlot } from "../src/features/deployments/bom/retiredSlots.ts";
+import { activeReport } from "./bom-quotes/report.mjs";
 import { neon } from "@neondatabase/serverless";
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null;
@@ -45,8 +45,7 @@ const [phases, quotes, quoteItems, bomLines] = await sql.transaction(
 );
 
 // Preserve every stored row for restore, but report only the active BOM.
-const activeLines = bomLines.filter((l) => !isRetiredSlot(l.slot_id));
-const totalUsd = activeLines.reduce((sum, l) => sum + Number(l.quantity) * Number(l.unit_usd ?? 0), 0);
+const report = activeReport(deployment, phases, quotes, quoteItems, bomLines);
 const backup = {
   exported_at: new Date().toISOString(),
   database_host: new URL(url).host,
@@ -55,9 +54,7 @@ const backup = {
   quotes,
   quote_items: quoteItems,
   bom_lines: bomLines,
-  retired_bom_line_ids: bomLines.filter((l) => isRetiredSlot(l.slot_id)).map((l) => l.id),
-  active_bom_line_count: activeLines.length,
-  bom_total_usd: Math.round(totalUsd * 100) / 100,
+  ...report,
 };
 const json = `${JSON.stringify(backup, null, 2)}\n`;
 
@@ -65,7 +62,7 @@ const out = arg("out");
 if (out) {
   await writeFile(out, json, { flag: "wx" });
   console.error(
-    `[bom:export] ${deployment.name}: ${quotes.length} quotes, ${quoteItems.length} items, ${activeLines.length} active BOM lines, ${backup.retired_bom_line_ids.length} retired ` +
+    `[bom:export] ${deployment.name}: ${quotes.length} quotes, ${quoteItems.length} items, ${report.active_bom_line_count} active BOM lines, ${backup.retired_bom_line_ids.length} retired ` +
       `(${backup.bom_total_usd.toLocaleString("en-US", { style: "currency", currency: "USD" })}) written to ${out}.`,
   );
 } else {
