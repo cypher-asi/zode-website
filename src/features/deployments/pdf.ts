@@ -33,7 +33,7 @@ import {
 } from "./format";
 import { valueLabel, type ConfigKey } from "./config/catalog";
 import { phasePlan } from "./bom/phase";
-import { storageNodesFor } from "./bom/sizing";
+import { storageFact } from "./bom/storageReport";
 import { fieldsFor, resolveConfig } from "./config/resolve";
 import { scheduleOf } from "./schedule";
 import {
@@ -488,7 +488,7 @@ const PDF_CONFIG = new Set<ConfigKey>([
 export async function renderDeploymentPdf(
   deployment: Deployment,
   today: string,
-  { audience = "team" }: { audience?: "team" | "public" } = {},
+  { audience = "team", pricedStorage }: { audience?: "team" | "public"; pricedStorage?: ReadonlyMap<string, number> } = {},
 ): Promise<Uint8Array> {
   const internal = audience === "team";
   const doc = await PDFDocument.create();
@@ -548,14 +548,15 @@ export async function renderDeploymentPdf(
   );
 
   if (config.layout === "core") {
-    const fit = d.phases[0] && phasePlan(d, d.phases[0]).model?.networkFit;
-    const required = storageNodesFor(config, d.nodes);
+    const plans = d.phases.map(phase => phasePlan(d, phase));
+    const fit = plans[0]?.model?.networkFit;
     w.facts("48U rack requirements", [
-      ...(required ? [{
-        label: "Shared storage",
-        value: `${formatTb(totals.storageTb)} required (${required} nodes), unplaced and unquoted; 0 TB installed`,
-        wide: true,
-      }] : []),
+      ...plans.flatMap((plan, i) => {
+        const phase = d.phases[i];
+        const value = storageFact(plan, phase.id, audience, pricedStorage);
+        const label = plans.length === 1 ? "Shared storage" : `Phase ${i + 1} storage`;
+        return value ? [{ label, value, wide: true }] : [];
+      }),
       { label: `${d.nodes / config.density} compute`, value: "U01-04 KC0150, U05-36 nodes, U37-48 PDUs; 4 rear 0U PDUs", wide: true },
       { label: "NET-A / NET-B", value: "37U equipment + 11U patching/reserve; U43-48 cable management", wide: true },
       ...(fit ? [{ label: "Placement gap", value: fit.summary, wide: true }] : []),

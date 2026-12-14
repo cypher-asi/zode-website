@@ -185,3 +185,34 @@ const repriced = await coreBom(upgraded, history, sourceItems, override);
 assert.equal(repriced.retained[0].unit_usd, 123);
 assert.equal(repriced.allocations.find(l => l.slot_id === "gpu_node").quantity, 32);
 console.log({ core64: export64.bom_total_usd, fit: fit.summary, gaps: coverage64.slots.filter(s => s.required > s.filled).map(s => [s.slot.id, s.required - s.filled]) });
+
+// The PDF consumes only active, authorized quantities. The backup also has
+// historical rows and adjacent phases, which must not change the result.
+const { pricedStorageByPhase, storageFact, storageRequirement } = await import("../src/features/deployments/bom/storageReport.ts");
+const storageLine = { phase_id: p64.id, slot_id: "storage_node", quantity: 8, unit_usd: 100 };
+for (const [qty, status, text] of [[0, "unquoted", "unquoted"], [3, "unquoted", "partially quoted (3 of 8 nodes)"], [8, "quoted", "quoted"]]) {
+  const rows = [
+    { ...storageLine, phase_id: "other" },
+    { ...storageLine, unit_usd: null },
+    { ...storageLine, superseded_at: "archived" },
+    { ...storageLine, quantity: String(qty), unit_usd: 0 },
+  ];
+  const counts = pricedStorageByPhase(rows.filter(l => !l.superseded_at).map(l => ({
+    phaseId: l.phase_id, slotId: l.slot_id, quantity: Number(l.quantity), unitUsd: l.unit_usd,
+  })));
+  const json = activeReport(d64, [p64], [], [], rows).rack_cabinets[0].design.storageRequirement;
+  assert.deepEqual(json, storageRequirement(plan64, counts.get(p64.id)));
+  assert.equal(json.pricing, status);
+  const physical = "256 TB required (8 nodes), unplaced; 0 TB installed";
+  assert.equal(storageFact(plan64, p64.id, "team", counts), `${physical}; ${text}`);
+  assert.equal(storageFact(plan64, p64.id, "public", counts), physical);
+  assert.equal(storageFact(plan64, p64.id, "team"), physical);
+}
+for (const storageTbPerNode of [0, 8]) {
+  const override = { storageTbPerNode };
+  const plan = phasePlan(d64, { ...p64, configOverrides: override, clusterConfig: p64.cluster_config, clusterCopies: 1 });
+  const report = activeReport(d64, [{ ...p64, config_overrides: override }], [], [], []);
+  assert.deepEqual(report.rack_cabinets[0].design.storageRequirement, storageRequirement(plan, 0));
+  if (storageTbPerNode) assert.match(storageFact(plan, p64.id, "team", new Map()), /^512 TB required/);
+  else assert.equal(storageFact(plan, p64.id, "team", new Map()), undefined);
+}
