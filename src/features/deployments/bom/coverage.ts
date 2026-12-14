@@ -1,6 +1,7 @@
 import type { PartKind } from "@/features/cluster/model/types";
 import type { ResolvedConfig } from "../config/catalog";
 import type { Sizing } from "./sizing";
+import { isRetiredSlot } from "./retiredSlots";
 import { requiredSlots, slotById, SLOTS, viewSlot, type SlotSection, type SlotView } from "./slots";
 import { lineUsd, type BomLine } from "./types";
 
@@ -48,7 +49,8 @@ function statusOf(row: Pick<SlotCoverage, "slot" | "required" | "filled">): Cove
 const ORDER = new Map(SLOTS.map((slot, i) => [slot.id, i]));
 
 /** How one phase's BOM `lines` fill the slots its `sizing` and configuration `c` need. */
-export function phaseCoverage(sizing: Sizing, c: ResolvedConfig, lines: readonly BomLine[]): PhaseCoverage {
+export function phaseCoverage(sizing: Sizing, c: ResolvedConfig, storedLines: readonly BomLine[]): PhaseCoverage {
+  const lines = storedLines.filter((line) => !isRetiredSlot(line.slotId));
   const needs = new Map(requiredSlots(sizing, c).map((row) => [row.slot.id, row]));
   const ids = new Set([...needs.keys(), ...lines.flatMap((line) => (line.slotId && slotById(line.slotId) ? [line.slotId] : []))]);
   const slots = [...ids]

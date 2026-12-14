@@ -1,5 +1,5 @@
 import { switchOptics } from "@/features/cluster/model/build";
-import { FABRICS, PLATFORMS, SUPPORT, UFM_HCAS } from "@/features/cluster/model/catalog";
+import { FABRICS, PLATFORMS, SUPPORT } from "@/features/cluster/model/catalog";
 import type { PartKind, PlatformId } from "@/features/cluster/model/types";
 import { PDU_RATINGS, STORAGE_PLATFORMS, SYSTEMS, valueLabel, type ResolvedConfig } from "../config/catalog";
 import type { Sizing } from "./sizing";
@@ -29,7 +29,7 @@ export const SLOT_SECTIONS: readonly { id: SlotSection; label: string }[] = [
   { id: "network", label: "Front-end, storage and out-of-band network" },
   { id: "security", label: "Edge and security" },
   { id: "storage", label: "Storage" },
-  { id: "management", label: "Management and software" },
+  { id: "management", label: "Management" },
   { id: "rack", label: "Racks, power and cooling" },
   { id: "services", label: "Services, freight and spares" },
 ];
@@ -40,7 +40,7 @@ export interface Slot {
   label: string;
   /** Its label under configuration `c`, when that changes what it stands for. */
   labelFor?: (c: ResolvedConfig) => string;
-  /** "lot" slots are one-off scopes (services, freight, a software estate) any filling line covers. */
+  /** "lot" slots are one-off scopes (services, freight) any filling line covers. */
   unit: "each" | "lot";
   /** Worth quoting but a cluster runs without it. */
   optional?: boolean;
@@ -60,14 +60,6 @@ const bill = (c: ResolvedConfig) => (hgx(c) ? PLATFORMS[c.platform as PlatformId
 const liquid = (c: ResolvedConfig) => c.cooling === "liquid_dtc";
 const rail = (c: ResolvedConfig) => `${SYSTEMS[c.platform].railGbps}G`;
 const count = (n: number) => n.toLocaleString("en-US");
-
-const SUPPORT_LEVEL: Record<ResolvedConfig["supportLevel"], string> = {
-  parts: "parts only, return to vendor",
-  nbd: "next-business-day on-site",
-  "4hr": "4-hour on-site",
-};
-const support = (c: ResolvedConfig) => `${c.supportYears}-year ${SUPPORT_LEVEL[c.supportLevel]}`;
-const term = (c: ResolvedConfig) => `${c.supportYears}-year term`;
 
 const opticsSource = (c: ResolvedConfig) => (c.opticsSource === "oem" ? "NVIDIA" : "third party, NVIDIA compatible");
 const singleMode = (c: ResolvedConfig) => c.optics !== "sr";
@@ -105,13 +97,6 @@ const FRONT_END_NIC: Record<ResolvedConfig["frontEndNic"], string> = {
 };
 
 const WAN_GBPS: Record<ResolvedConfig["wan"], number> = { "2x100": 200, "4x100": 400, "2x400": 800 };
-
-const ORCHESTRATION: Record<ResolvedConfig["orchestration"], string> = {
-  customer: "",
-  slurm: "Slurm workload manager, with support",
-  kubernetes: "Kubernetes with the NVIDIA GPU and network operators",
-  bcm: "NVIDIA Base Command Manager licenses",
-};
 
 const pduSpec = (c: ResolvedConfig, feed: string) => {
   const pdu = PDU_RATINGS[c.pdu];
@@ -226,15 +211,6 @@ export const SLOTS: readonly Slot[] = [
     unit: "each",
     qty: (s, c) => when(hgx(c), s.nodes),
   },
-  {
-    id: "node_warranty",
-    section: "compute",
-    label: "Node warranty",
-    labelFor: (c) => (hgx(c) ? "Node warranty" : "Rack-scale system warranty"),
-    unit: "each",
-    qty: (s, c) => (hgx(c) ? s.nodes : s.systemRacks),
-    spec: support,
-  },
 
   // GPU fabric
   {
@@ -254,14 +230,6 @@ export const SLOTS: readonly Slot[] = [
     unit: "each",
     qty: (s, c) => fabricSwitches(s) * FABRICS[c.networking].compute.psus,
     spec: (c) => `${FABRICS[c.networking].compute.psus} per switch`,
-  },
-  {
-    id: "fabric_switch_support",
-    section: "fabric",
-    label: "Fabric switch support",
-    unit: "each",
-    qty: fabricSwitches,
-    spec: support,
   },
   {
     id: "node_transceiver",
@@ -328,22 +296,6 @@ export const SLOTS: readonly Slot[] = [
     qty: (s) => s.fabricManagers,
     spec: () => `${SUPPORT.ufm.model}, HA pair`,
   },
-  {
-    id: "fabric_manager_license",
-    section: "fabric",
-    label: "Fabric manager licenses",
-    unit: "each",
-    qty: (s) => when(s.fabricManagers > 0, s.hostLinks + s.fabricManagers * UFM_HCAS),
-    spec: (c) => `${valueLabel("ufm", c.ufm)}, per adapter, ${term(c)}`,
-  },
-  {
-    id: "nvlink_manager_license",
-    section: "fabric",
-    label: "NVLink management licenses",
-    unit: "each",
-    qty: (s) => when(s.rackScale, s.gpus),
-    spec: (c) => `NVIDIA NMX, per managed GPU, ${term(c)}`,
-  },
 
   // Front-end, storage and out-of-band
   {
@@ -374,14 +326,6 @@ export const SLOTS: readonly Slot[] = [
     spec: () => `${SUPPORT.storageSwitch.psus} per switch`,
   },
   {
-    id: "storage_switch_support",
-    section: "network",
-    label: "Front-end switch support",
-    unit: "each",
-    qty: frontEndSwitches,
-    spec: support,
-  },
-  {
     id: "frontend_optics",
     section: "network",
     label: "Front-end optics and fiber",
@@ -399,7 +343,6 @@ export const SLOTS: readonly Slot[] = [
     qty: (s) => s.oob,
     spec: () => `${SUPPORT.oob.model}, 48 x 1GBASE-T`,
   },
-  { id: "oob_switch_support", section: "network", label: "Out-of-band switch support", unit: "each", qty: (s) => s.oob, spec: support },
   {
     id: "console_server",
     section: "network",
@@ -407,18 +350,6 @@ export const SLOTS: readonly Slot[] = [
     unit: "each",
     qty: lot,
     spec: () => "32-port, with LTE out-of-band access",
-  },
-  {
-    id: "switch_monitoring_license",
-    section: "network",
-    label: "Ethernet switch monitoring licenses",
-    unit: "each",
-    qty: (s, c) =>
-      when(
-        c.networkMonitoring,
-        frontEndSwitches(s) + s.edge + s.oob + (c.networking === "infiniband" ? 0 : fabricSwitches(s)),
-      ),
-    spec: (c) => `NVIDIA NetQ, per switch, ${term(c)}`,
   },
 
   // Edge and security
@@ -432,7 +363,6 @@ export const SLOTS: readonly Slot[] = [
     qty: (s) => s.edge,
     spec: (c) => `HA pair, ${valueLabel("wan", c.wan)} internet uplinks`,
   },
-  { id: "edge_support", section: "security", label: "Edge support", unit: "each", qty: (s) => s.edge, spec: support },
   {
     id: "firewall",
     section: "security",
@@ -442,7 +372,6 @@ export const SLOTS: readonly Slot[] = [
     qty: (s) => s.firewalls,
     spec: (c) => `Next-generation firewall HA pair, at least ${WAN_GBPS[c.wan]} Gb/s inspected`,
   },
-  { id: "firewall_support", section: "security", label: "Firewall support", unit: "each", qty: (s) => s.firewalls, spec: support },
   {
     id: "wan_optics",
     section: "security",
@@ -466,14 +395,6 @@ export const SLOTS: readonly Slot[] = [
     },
   },
   {
-    id: "storage_software",
-    section: "storage",
-    label: "Storage software",
-    unit: "lot",
-    qty: (s) => when(s.storageNodes > 0, 1),
-    spec: (c, s) => `${STORAGE_PLATFORMS[c.storagePlatform].software}, ${count(s.nodes * c.storageTbPerNode)} TB usable, ${term(c)}`,
-  },
-  {
     id: "storage_install",
     section: "storage",
     label: "Storage installation",
@@ -490,7 +411,7 @@ export const SLOTS: readonly Slot[] = [
     spec: (c) => `${c.capacityTierPb} PB usable S3 object storage, for datasets and checkpoints`,
   },
 
-  // Management and software
+  // Management
   {
     id: "mgmt_server",
     section: "management",
@@ -499,30 +420,6 @@ export const SLOTS: readonly Slot[] = [
     kinds: ["mgmt"],
     qty: (s) => s.mgmt,
     spec: () => "CPU-only control plane: head, login, provisioning and monitoring",
-  },
-  {
-    id: "server_support",
-    section: "management",
-    label: "Management and fabric manager server support",
-    unit: "each",
-    qty: (s) => s.mgmt + s.fabricManagers,
-    spec: support,
-  },
-  {
-    id: "cluster_software",
-    section: "management",
-    label: "Cluster management software",
-    unit: "lot",
-    qty: (_, c) => when(c.orchestration !== "customer", 1),
-    spec: (c) => ORCHESTRATION[c.orchestration] || null,
-  },
-  {
-    id: "ai_enterprise_license",
-    section: "management",
-    label: "NVIDIA AI Enterprise licenses",
-    unit: "each",
-    qty: (s, c) => when(c.aiEnterprise, s.gpus),
-    spec: (c) => `Per GPU, ${term(c)}`,
   },
 
   // Racks, power and cooling
@@ -604,7 +501,6 @@ export const SLOTS: readonly Slot[] = [
     qty: (s) => s.computeRacks,
     spec: (c) => (hgx(c) ? "Per compute rack, power cords labeled" : "Per rack-scale system: set, power and coolant hookup"),
   },
-  { id: "rack_warranty", section: "rack", label: "Rack and CDU warranty", unit: "lot", qty: lot, spec: support },
 
   // Services
   {
