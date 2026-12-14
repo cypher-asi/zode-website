@@ -1,6 +1,7 @@
 import "./register.mjs";
 import { rackAllocations, rackSource } from "../../src/features/deployments/bom/rackCosts.ts";
 import { isRetiredSlot } from "../../src/features/deployments/bom/retiredSlots.ts";
+const { pricedStorageByPhase, storageRequirement } = await import("../../src/features/deployments/bom/storageReport.ts");
 const { phasePlan } = await import("../../src/features/deployments/bom/phase.ts");
 const { configFromJson } = await import("../../src/features/cluster/model/url.ts");
 const { readConfiguration, readOverrides } = await import("../../src/features/deployments/config/catalog.ts");
@@ -16,12 +17,16 @@ export function activeReport(deployment, phases, quotes, items, lines) {
     const rows = lines.filter((l) => !l.superseded_at && l.phase_id === phase.id && !isRetiredSlot(l.slot_id));
     const allocated = rackAllocations(rows, phase.nodes, sources);
     active.push(...allocated);
-    const { sizing, config, model } = phasePlan({
+    const plan = phasePlan({
       ...deployment, storageTbPerNode: Number(deployment.storage_tb_per_node), configuration: readConfiguration(deployment.configuration),
     }, {
       ...phase, clusterConfig: configFromJson(phase.cluster_config), clusterCopies: phase.cluster_copies,
       configOverrides: readOverrides(phase.config_overrides),
     });
+    const { sizing, config, model } = plan;
+    const pricedNodes = pricedStorageByPhase(allocated.map(l => ({
+      phaseId: l.phase_id, slotId: l.slot_id, quantity: l.quantity, unitUsd: l.unit_usd,
+    }))).get(phase.id) ?? 0;
     const cabinets = allocated.filter((r) => r.slot_id === "cabinet");
     const priced = cabinets.filter((r) => r.unit_usd != null);
     return {
@@ -29,13 +34,7 @@ export function activeReport(deployment, phases, quotes, items, lines) {
         design: {
           rackU: config.rackU,
           ...(model.networkFit ? { networkFit: model.networkFit, nodes: sizing.nodes, gpus: sizing.gpus, itKw: sizing.itKw } : {}),
-          ...(sizing.requiredStorageNodes ? { storageRequirement: {
-            requestedTb: sizing.requestedStorageTb, requiredNodes: sizing.requiredStorageNodes,
-            installedTb: model.stats.storageTb, installedNodes: sizing.storageNodes,
-            placement: sizing.storageNodes ? "placed" : "unplaced",
-            pricing: allocated.filter(l => l.slot_id === "storage_node" && l.unit_usd != null)
-              .reduce((n, l) => n + Number(l.quantity), 0) >= sizing.requiredStorageNodes ? "quoted" : "unquoted",
-          } } : {}),
+          ...(sizing.requiredStorageNodes ? { storageRequirement: storageRequirement(plan, pricedNodes) } : {}),
           racks: model.racks.map((r) => ({
           name: r.name, equipmentU: r.usedU, capacity: r.capacityNote, modeledKw: r.kw, powerBasis: r.powerNote,
           rear0U: r.rearPdus, pdusPerFeed: r.pdusPerFeed,

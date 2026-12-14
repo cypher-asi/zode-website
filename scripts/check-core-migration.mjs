@@ -1,0 +1,49 @@
+// Optional in-memory Postgres test. See docs/core-64.md for setup.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { CORE_ID, upgradeCore } from "./bom-quotes/core-upgrade.mjs";
+import { activeReport } from "./bom-quotes/report.mjs";
+
+const { PGlite } = createRequire(import.meta.url)("@electric-sql/pglite");
+const db = new PGlite();
+const schema = readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8");
+const quoteSchema = schema.slice(schema.indexOf("create table if not exists deployment_quotes ("), schema.indexOf("-- Rack PDUs were one slot"));
+const sql = async (parts, ...values) => {
+  const query = parts.map((s, i) => i ? `$${i}${s}` : s).join("");
+  return (await db.query(query, values)).rows;
+};
+sql.transaction = queries => Promise.all(queries);
+
+await db.exec(`
+  create table deployments (id uuid primary key, name text, platform text, nodes int, configuration jsonb, storage_tb_per_node int);
+  create table deployment_phases (id uuid primary key default gen_random_uuid(), deployment_id uuid, name text,
+    platform text, nodes int, cluster_config jsonb, cluster_copies int, config_overrides jsonb, mw numeric);
+  create table data_room_files(id uuid primary key);
+  ${quoteSchema}
+  alter table deployment_bom_lines add column superseded_at timestamptz;
+  insert into deployments values ('${CORE_ID}', 'CORE - 32 Nodes', 'b300', 32, '{}', 4);
+  insert into deployment_phases values(default, '${CORE_ID}', '32 nodes', 'b300', 32, null, 1, '{}', 0.55);
+  insert into deployment_bom_lines(deployment_id, phase_id, description, slot_id, quantity, unit_usd, superseded_at)
+    select deployment_id, id, 'manual', 'storage_node', 3, 123, null from deployment_phases
+    union all select deployment_id, id, 'historical', 'storage_node', 8, 999, now() from deployment_phases;
+`);
+async function snapshot() {
+  const [deployment] = await sql`select * from deployments`;
+  const phases = await sql`select * from deployment_phases`;
+  const quotes = await sql`select * from deployment_quotes order by id`;
+  const items = await sql`select * from deployment_quote_items order by id`;
+  const lines = await sql`select * from deployment_bom_lines order by id`;
+  return { deployment, phases, quotes, items, lines, report: activeReport(deployment, phases, quotes, items, lines) };
+}
+await upgradeCore(sql);
+const first = await snapshot();
+assert.equal(first.deployment.nodes, 64);
+assert.equal(first.phases[0].nodes, 64);
+assert.equal(first.report.bom_total_usd, 38963764.38 + 3 * 123);
+assert.equal(first.report.rack_cabinets[0].design.storageRequirement.pricing, "unquoted");
+assert.ok(first.lines.find(l => l.description === "historical").superseded_at);
+assert.equal(Number(first.lines.find(l => l.description === "manual").unit_usd), 123);
+await upgradeCore(sql);
+assert.deepEqual(await snapshot(), first);
+await db.close();
