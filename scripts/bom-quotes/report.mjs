@@ -13,7 +13,7 @@ export function activeReport(deployment, phases, quotes, items, lines) {
   }));
   const active = [];
   const racks = phases.map((phase) => {
-    const rows = lines.filter((l) => l.phase_id === phase.id && !isRetiredSlot(l.slot_id));
+    const rows = lines.filter((l) => !l.superseded_at && l.phase_id === phase.id && !isRetiredSlot(l.slot_id));
     const allocated = rackAllocations(rows, phase.nodes, sources);
     active.push(...allocated);
     const { sizing, config, model } = phasePlan({
@@ -28,10 +28,13 @@ export function activeReport(deployment, phases, quotes, items, lines) {
       ...(config.layout === "core" ? {
         design: {
           rackU: config.rackU,
+          ...(model.networkFit ? { networkFit: model.networkFit, nodes: sizing.nodes, gpus: sizing.gpus, itKw: sizing.itKw } : {}),
           ...(sizing.requiredStorageNodes ? { storageRequirement: {
             requestedTb: sizing.requestedStorageTb, requiredNodes: sizing.requiredStorageNodes,
             installedTb: model.stats.storageTb, installedNodes: sizing.storageNodes,
-            placement: "unplaced", pricing: "unquoted",
+            placement: sizing.storageNodes ? "placed" : "unplaced",
+            pricing: allocated.filter(l => l.slot_id === "storage_node" && l.unit_usd != null)
+              .reduce((n, l) => n + Number(l.quantity), 0) >= sizing.requiredStorageNodes ? "quoted" : "unquoted",
           } } : {}),
           racks: model.racks.map((r) => ({
           name: r.name, equipmentU: r.usedU, capacity: r.capacityNote, modeledKw: r.kw, powerBasis: r.powerNote,

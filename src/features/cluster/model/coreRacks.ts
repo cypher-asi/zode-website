@@ -52,3 +52,32 @@ export function coreNetwork(index: number): Rack {
     parts: parts.sort((a, b) => a.uStart - b.uStart), kw: parts.reduce((sum, p) => sum + p.kw, 0),
   };
 }
+
+/** Compare demand to the approved elevations, without consuming cable space
+ * or counting unplaced equipment as commissioned power or storage. */
+export function coreFit(network: Rack[], demand: {
+  oob: number; storageSwitches: number; mgmt: number; nas: number; ufm: number; firewalls: number;
+}) {
+  const availableU = network.reduce((n, rack) => n + rack.uHeight, 0);
+  const equipmentU = network.reduce((n, rack) => n + rack.usedU, 0);
+  const reservedU = availableU - equipmentU;
+  const parts = network.flatMap(r => r.parts);
+  const gap = (slot: string, label: string, kind: PartKind | null, required: number, unitU: number) => ({
+    slot, label, unitU, quantity: required - parts.filter(p => p.kind === kind).length,
+  });
+  const unplaced = [
+    gap("oob_switch", "SN2201", "oob", demand.oob, SUPPORT.oob.uSize),
+    gap("storage_fabric_switch", "SN5610", "storageSwitch", demand.storageSwitches, SUPPORT.storageSwitch.uSize),
+    gap("mgmt_server", "management server", "mgmt", demand.mgmt, 2),
+    gap("fabric_manager", "R7725 UFM", "ufm", demand.ufm, 2),
+    gap("edge_router", "edge router", "edge", 2, SUPPORT.edge.uSize),
+    gap("firewall", "firewall", "firewall", demand.firewalls, SUPPORT.firewall.uSize),
+    gap("storage_node", "VAST EBox", "nas", demand.nas, 1),
+    gap("console_server", "console", null, 1, 1),
+  ].filter(item => item.quantity > 0);
+  const shortfallU = unplaced.reduce((n, item) => n + item.quantity * item.unitU, 0);
+  const requiredU = equipmentU + shortfallU;
+  const summary = `NET-A/B: ${equipmentU}U equipment + ${reservedU}U patching and reserve of ${availableU}U. ` +
+    `${shortfallU}U unplaced: ${unplaced.map(i => `${i.quantity} × ${i.label} (${i.unitU}U each)`).join(", ")}.`;
+  return { availableU, equipmentU, reservedU, requiredU, shortfallU, unplaced, summary };
+}

@@ -59,7 +59,7 @@ export async function getBom(deploymentId: string): Promise<Bom> {
       select id, phase_id, slot_id, quote_item_id, part_number, manufacturer, description,
         quantity::float8 as quantity, unit_usd::float8 as unit_usd, notes, url
       from deployment_bom_lines
-      where deployment_id = ${deploymentId}
+      where superseded_at is null and deployment_id = ${deploymentId}
         and (slot_id is null or slot_id <> all(${RETIRED_SLOT_IDS}::text[]))
       order by position
     `,
@@ -305,7 +305,7 @@ export async function saveBomLines(deploymentId: string, lines: readonly BomLine
     url: line.url,
   }));
   await sql.transaction([
-    sql`delete from deployment_bom_lines where deployment_id = ${deploymentId}
+    sql`delete from deployment_bom_lines where superseded_at is null and deployment_id = ${deploymentId}
       and (slot_id is null or slot_id <> all(${RETIRED_SLOT_IDS}::text[]))`,
     sql`
       insert into deployment_bom_lines (

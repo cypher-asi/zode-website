@@ -32,6 +32,7 @@ import {
   plural,
 } from "./format";
 import { valueLabel, type ConfigKey } from "./config/catalog";
+import { phasePlan } from "./bom/phase";
 import { storageNodesFor } from "./bom/sizing";
 import { fieldsFor, resolveConfig } from "./config/resolve";
 import { scheduleOf } from "./schedule";
@@ -547,6 +548,7 @@ export async function renderDeploymentPdf(
   );
 
   if (config.layout === "core") {
+    const fit = d.phases[0] && phasePlan(d, d.phases[0]).model?.networkFit;
     const required = storageNodesFor(config, d.nodes);
     w.facts("48U rack requirements", [
       ...(required ? [{
@@ -554,8 +556,9 @@ export async function renderDeploymentPdf(
         value: `${formatTb(totals.storageTb)} required (${required} nodes), unplaced and unquoted; 0 TB installed`,
         wide: true,
       }] : []),
-      { label: "4 compute", value: "U01-04 KC0150, U05-36 nodes, U37-48 PDUs; 4 rear 0U PDUs", wide: true },
+      { label: `${d.nodes / config.density} compute`, value: "U01-04 KC0150, U05-36 nodes, U37-48 PDUs; 4 rear 0U PDUs", wide: true },
       { label: "NET-A / NET-B", value: "37U equipment + 11U patching/reserve; U43-48 cable management", wide: true },
+      ...(fit ? [{ label: "Placement gap", value: fit.summary, wide: true }] : []),
       { label: "Per network rack", value: "50.45 kW provisional equipment budget; 60 kW design target per path", wide: true },
     ]);
   }

@@ -1636,3 +1636,6 @@ alter table deployment_quotes add column if not exists chassis_version integer;
 
 create unique index if not exists deployment_quotes_chassis_idx
   on deployment_quotes (deployment_id, chassis_design_id) where chassis_design_id is not null;
+
+-- Retain the pre-upgrade CORE allocations for backup, not active costing.
+alter table deployment_bom_lines add column if not exists superseded_at timestamptz;

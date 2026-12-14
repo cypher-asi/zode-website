@@ -1,5 +1,5 @@
 import { isCoreLayout } from "./core";
-import { coreCompute, coreNetwork, networkTargetKw } from "./coreRacks";
+import { coreCompute, coreNetwork, coreFit, networkTargetKw } from "./coreRacks";
 import {
   FABRICS,
   GPUS_PER_NODE,
@@ -415,10 +415,11 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
     shape.spines = 4;
   }
   const storageTb = config.nodes * config.storagePerNode;
-  const nas = options.storageNodes ?? (storageTb ? Math.max(2, Math.ceil(storageTb / SUPPORT.nas.usableTb)) : 0);
+  const fullCore = core && config.nodes === 64;
+  const nas = options.storageNodes ?? (storageTb ? Math.max(fullCore ? 8 : 2, Math.ceil(storageTb / (fullCore ? 100 : SUPPORT.nas.usableTb))) : 0);
   const counts: Counts = {
     nas,
-    mgmt: options.mgmtServers ?? mgmtServersFor(config.nodes),
+    mgmt: options.mgmtServers ?? (fullCore ? 6 : mgmtServersFor(config.nodes)),
     ufm: options.fabricManagers ?? (fabric.fabricManager ? 2 : 0),
     firewalls: options.firewalls ?? 2,
   };
@@ -546,6 +547,10 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
     uplinks,
     trayY,
     parts,
+    networkFit: fullCore ? coreFit(network, {
+      ...counts, oob: computeCount + network.length,
+      storageSwitches: storageSwitchesFor(config.nodes + nas * 4 + counts.mgmt),
+    }) : undefined,
     stats: {
       nodes: config.nodes,
       gpus,

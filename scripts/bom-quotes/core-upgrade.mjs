@@ -1,0 +1,134 @@
+import './register.mjs';
+import { CLUSTER } from './shared.mjs';
+
+import { randomUUID } from 'node:crypto';
+import { QUOTES } from './index.mjs';
+import { coreHardware, itemsOf, linesOf } from './allocate.mjs';
+import { isRetiredSlot } from '../../src/features/deployments/bom/retiredSlots.ts';
+
+export const CORE_ID = '78ee53be-95d8-42f4-9424-f673a3770f9b';
+
+// Only migrate the original single-phase deployment, never a similarly named copy.
+export async function coreUpgrade(d, phases) {
+  const [p] = phases;
+  if (d?.id !== CORE_ID || d.platform !== 'b300' || d.nodes !== 32 ||
+      !/^CORE(?:\s*[-–·]\s*32 nodes)?$/i.test(d.name.trim()) || phases.length !== 1 ||
+      p.platform !== 'b300' || p.nodes !== 32 || p.cluster_copies !== 1 ||
+      (p.cluster_config && p.cluster_config.nodes !== 32)) return null;
+  const { phaseMw } = await import('../../src/features/deployments/bom/phase.ts');
+  const { readConfiguration, readOverrides } = await import('../../src/features/deployments/config/catalog.ts');
+  const deployment = { ...d, name: d.name.replace(/32/, '64'), nodes: 64,
+    storageTbPerNode: d.storage_tb_per_node, configuration: readConfiguration(d.configuration) };
+  const phase = { ...p, name: p.name?.replace(/\b32(?=\s*nodes?\b)/i, '64') ?? null,
+    nodes: 64, configOverrides: readOverrides(p.config_overrides),
+    cluster_config: { ...CLUSTER, ...p.cluster_config, layout: 'core', nodes: 64, rackU: 48,
+      density: 8, oversubscription: 1, fabric: 'infiniband', storagePerNode: p.config_overrides?.storageTbPerNode ?? d.storage_tb_per_node } };
+  phase.mw = phaseMw(deployment, phase);
+  return { deployment, phase };
+}
+
+const PEG = 'pegatron-260903-1227';
+const CC = 'computacenter-64-node-v1.2';
+const AMAX = 'amax-730240';
+
+// Seed keys are globally unique. Never appropriate another deployment's quote.
+export function coreQuoteRows(quotes, stored) {
+  const additions = [], rows = [], candidates = [], originals = new Map();
+  for (const key of [PEG, CC, AMAX]) {
+    const seed = QUOTES.get(key);
+    const prior = quotes.find(q => [key, `core:${key}`].includes(q.seed_key));
+    if (!prior && key === AMAX) continue;
+    const quoteId = prior?.id ?? randomUUID();
+    if (!prior) additions.push({ ...seed, sections: undefined, id: quoteId,
+      seed_key: `core:${key}`, position: quotes.length + additions.length });
+    const before = itemsOf(seed, 32);
+    itemsOf(seed, 64).forEach((item, position) => {
+      const match = stored.find(i => i.quote_id === quoteId && i.position === position &&
+        i.description === item.description && i.part_number === item.partNumber);
+      if (prior && !match) return; // Never reconstruct a removed or edited source.
+      if (match) {
+        item.id = match.id;
+        item.quantity = Math.min(item.quantity, Number(match.quantity));
+        item.unitUsd = match.unit_usd == null ? null : Number(match.unit_usd);
+        originals.set(item.id, linesOf([{ ...before[position], id: item.id }]));
+      } else {
+        rows.push({ ...item, position, quote_id: quoteId, part_number: item.partNumber,
+          unit_usd: item.unitUsd, lead_time: item.lead, notes: [item.notes, item.excluded].filter(Boolean).join(' ') || null });
+      }
+      if (key !== AMAX) candidates.push(item);
+    });
+  }
+  return { additions, rows, candidates, originals };
+}
+
+export async function coreBom(upgrade, quotes, items, lines) {
+  const { phasePlan } = await import('../../src/features/deployments/bom/phase.ts');
+  const { requiredSlots } = await import('../../src/features/deployments/bom/slots.ts');
+  const { deployment, phase } = upgrade;
+  const plan = phasePlan(deployment, { ...phase, clusterConfig: phase.cluster_config, clusterCopies: 1 });
+  const { additions, rows, candidates, originals } = coreQuoteRows(quotes, items);
+  const superseded = [], retained = [];
+  for (const line of lines) {
+    if (isRetiredSlot(line.slot_id) || line.superseded_at) continue;
+    // Only retire exact imported allocations. Preserve edits, including null vs zero.
+    const original = originals.get(line.quote_item_id)?.find(l => l.slot_id === line.slot_id);
+    if (original && original.quantity === Number(line.quantity) &&
+        original.description === line.description && original.part_number === line.part_number &&
+        original.notes === line.notes && original.manufacturer === line.manufacturer && original.url === line.url &&
+        (original.unit_usd == null ? line.unit_usd == null : line.unit_usd != null &&
+          Math.abs(original.unit_usd - Number(line.unit_usd)) < 0.000001)) {
+      superseded.push(line.id);
+    } else retained.push(line);
+  }
+  // A manually repriced AMAX bundle is indivisible. Do not stack a second
+  // network over it or infer how many units the override buys.
+  const keepBundle = retained.some(l => l.part_number === '0577100' || l.description === 'AMAX Cluster');
+  const gaps = new Map(plan.model.networkFit.unplaced.map(i => [i.slot, i.quantity]));
+  const requirements = requiredSlots(plan.sizing, plan.config).filter(({ slot }) => {
+    // Full-system service lots and WAN optics for unplaced devices are not
+    // independently scoped to the installed configuration.
+    if (slot.section === 'services' || ['wan_optics', 'frontend_optics'].includes(slot.id)) return false;
+    return !keepBundle || ['compute', 'rack', 'storage', 'management'].includes(slot.section);
+  }).map(row => ({ ...row, qty: row.qty - (gaps.get(row.slot.id) ?? 0) })).filter(row => row.qty > 0);
+  const allocations = coreHardware(candidates, requirements, retained);
+  return { additions, rows, superseded, allocations, retained };
+}
+
+export async function upgradeCore(sql) {
+  const [d] = await sql`select * from deployments where id = ${CORE_ID} and nodes = 32`;
+  if (!d) return;
+  const phases = await sql`select * from deployment_phases where deployment_id = ${CORE_ID}`;
+  const upgrade = await coreUpgrade(d, phases);
+  if (!upgrade) return;
+  const { deployment, phase } = upgrade;
+  const [quotes, items, lines] = await sql.transaction([
+    sql`select * from deployment_quotes where deployment_id = ${CORE_ID}`,
+    sql`select i.* from deployment_quote_items i join deployment_quotes q on q.id = i.quote_id where q.deployment_id = ${CORE_ID}`,
+    sql`select * from deployment_bom_lines where phase_id = ${phase.id}`,
+  ], { readOnly: true });
+  const { additions, rows, superseded, allocations } = await coreBom(upgrade, quotes, items, lines);
+  // One atomic statement. Every write depends on winning the 32 -> 64 transition.
+  await sql`with upgraded as (
+    update deployments set nodes = 64, name = ${deployment.name}
+    where id = ${CORE_ID} and nodes = 32 and name = ${d.name}
+      and exists (select 1 from deployment_phases where id = ${phase.id} and nodes = 32)
+    returning id
+  ), resized as (
+    update deployment_phases set nodes = 64, name = ${phase.name}, mw = ${phase.mw},
+      cluster_config = ${JSON.stringify(phase.cluster_config)}::jsonb
+      where id = ${phase.id} and deployment_id in (select id from upgraded) returning id
+  ), new_quotes as (
+    insert into deployment_quotes (id, deployment_id, position, vendor, reference, quoted_on, valid_until, quoted_total_usd, notes, seed_key)
+    select q.id, d.id, q.position, q.vendor, q.reference, q.quoted_on, q.valid_until, q.quoted_total_usd, q.notes, q.seed_key
+    from upgraded d cross join jsonb_populate_recordset(null::deployment_quotes, ${JSON.stringify(additions)}::jsonb) q
+    returning id
+  ), new_items as (
+    insert into deployment_quote_items (id, quote_id, position, section, part_number, manufacturer, description, quantity, unit_usd, lead_time, notes, url)
+    select i.id, i.quote_id, i.position, i.section, i.part_number, i.manufacturer, i.description, i.quantity, i.unit_usd, i.lead_time, i.notes, i.url
+    from jsonb_populate_recordset(null::deployment_quote_items, ${JSON.stringify(rows)}::jsonb) i join new_quotes q on q.id = i.quote_id
+  ), archived as (
+    update deployment_bom_lines set superseded_at = now() where phase_id in (select id from resized) and id = any(${superseded}::uuid[])
+  ) insert into deployment_bom_lines (deployment_id, phase_id, position, slot_id, quote_item_id, part_number, manufacturer, description, quantity, unit_usd, notes, url)
+    select ${CORE_ID}, p.id, ${lines.length}::int + row_number() over (), l.slot_id, l.quote_item_id, l.part_number, l.manufacturer, l.description, l.quantity, l.unit_usd, l.notes, l.url
+    from resized p cross join jsonb_populate_recordset(null::deployment_bom_lines, ${JSON.stringify(allocations)}::jsonb) l`;
+}
