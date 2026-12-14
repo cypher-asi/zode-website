@@ -53,6 +53,35 @@ export function coreNetwork(index: number): Rack {
   };
 }
 
+// OOB demand is fixed for the cluster; NET-C shares the management network.
+export const coreOob = 10;
+
+export function coreExpansion(counts: { ufm: number; firewalls: number; nas: number; mgmt: number }, storageSwitches: number): Rack {
+  const parts: RackPart[] = [];
+  let usedU = 0;
+  function place(kind: PartKind, model: string, qty: number, size: number, kw: number) {
+    for (let i = 1; i <= qty && usedU + size <= 48; i++) {
+      parts.push(part(`n3-${kind}-${i}`, kind, `${model} ${i}`, model, usedU + 1, size, kw));
+      usedU += size;
+    }
+  }
+  place("ufm", "R7725 UFM", counts.ufm, 2, SUPPORT.ufm.kw);
+  place("edge", "MSN4700", 2, SUPPORT.edge.uSize, SUPPORT.edge.kw);
+  place("firewall", "FG-3000G", counts.firewalls, SUPPORT.firewall.uSize, SUPPORT.firewall.kw);
+  place("oob", SUPPORT.oob.model, coreOob - 6, 1, SUPPORT.oob.kw);
+  place("console", "Serial console", 1, 1, 0);
+  place("mgmt", "2U management server", counts.mgmt - 6, 2, SUPPORT.mgmt.kw);
+  place("storageSwitch", "SN5610", storageSwitches - 2, 2, SUPPORT.storageSwitch.kw);
+  place("nas", "VAST EBox", counts.nas, 1, SUPPORT.nas.kw);
+  return {
+    id: "n3", name: "NET-C", kind: "network", uHeight: 48, usedU,
+    capacityNote: `${usedU}U equipment · ${48 - usedU}U free`,
+    powerNote: `Provisional loads, console TBD · ${networkTargetKw} kW target per A or B path`,
+    row: 0, slot: 0, x: 0, z: 0, facing: 1, feeds: 2, pdusPerFeed: 0,
+    parts, kw: parts.reduce((sum, p) => sum + p.kw, 0),
+  };
+}
+
 /** Compare demand to the approved elevations, without consuming cable space
  * or counting unplaced equipment as commissioned power or storage. */
 export function coreFit(network: Rack[], demand: {
@@ -60,9 +89,10 @@ export function coreFit(network: Rack[], demand: {
 }) {
   const availableU = network.reduce((n, rack) => n + rack.uHeight, 0);
   const equipmentU = network.reduce((n, rack) => n + rack.usedU, 0);
-  const reservedU = availableU - equipmentU;
   const parts = network.flatMap(r => r.parts);
-  const gap = (slot: string, label: string, kind: PartKind | null, required: number, unitU: number) => ({
+  const reservedU = parts.reduce((sum, p) => sum + (p.kind === "reserve" || p.kind === "patching" ? p.uSize : 0), 0);
+  const freeU = availableU - equipmentU - reservedU;
+  const gap = (slot: string, label: string, kind: PartKind, required: number, unitU: number) => ({
     slot, label, unitU, quantity: required - parts.filter(p => p.kind === kind).length,
   });
   const unplaced = [
@@ -73,11 +103,11 @@ export function coreFit(network: Rack[], demand: {
     gap("edge_router", "edge router", "edge", 2, SUPPORT.edge.uSize),
     gap("firewall", "firewall", "firewall", demand.firewalls, SUPPORT.firewall.uSize),
     gap("storage_node", "VAST EBox", "nas", demand.nas, 1),
-    gap("console_server", "console", null, 1, 1),
+    gap("console_server", "console", "console", 1, 1),
   ].filter(item => item.quantity > 0);
   const shortfallU = unplaced.reduce((n, item) => n + item.quantity * item.unitU, 0);
   const requiredU = equipmentU + shortfallU;
-  const summary = `NET-A/B: ${equipmentU}U equipment + ${reservedU}U patching and reserve of ${availableU}U. ` +
-    `${shortfallU}U unplaced: ${unplaced.map(i => `${i.quantity} × ${i.label} (${i.unitU}U each)`).join(", ")}.`;
-  return { availableU, equipmentU, reservedU, requiredU, shortfallU, unplaced, summary };
+  const summary = `NET-A/B/C: ${equipmentU}U equipment + ${reservedU}U patching and reserve + ${freeU}U free of ${availableU}U. ` +
+    (shortfallU ? `${shortfallU}U unplaced: ${unplaced.map(i => `${i.quantity} × ${i.label} (${i.unitU}U each)`).join(", ")}.` : "All equipment placed.");
+  return { availableU, equipmentU, reservedU, freeU, requiredU, shortfallU, unplaced, summary };
 }

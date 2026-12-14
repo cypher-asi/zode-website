@@ -1,6 +1,6 @@
 # CORE 64: quote coverage and physical fit
 
-The default migration fixture has 64 B300 nodes in eight 48U compute racks, plus NET-A and NET-B. The **$38,963,764.38** active hardware subtotal is not a turnkey price or the Computacenter quote total. It combines matching Pegatron and Computacenter allocations before manual changes. Retain the AMAX alternative as history, not a second network charge.
+The default migration fixture has 64 B300 nodes in eight 48U compute racks, plus NET-A, NET-B and NET-C. The **$40,281,358.20** active hardware subtotal is not a turnkey price or the Computacenter quote total. It combines matching Pegatron and Computacenter allocations before manual changes. Retain the AMAX alternative as history, not a second network charge.
 
 ## Decisions
 
@@ -10,18 +10,26 @@ Use the detail rows of Computacenter's *64 Node Cluster Options v1.2*, full netw
 | --- | ---: | ---: | ---: | ---: |
 | Q3400 fabric | 12 | 12 | 12 | 12 |
 | SN5610 in-band and storage combined | 10 | 4 | 4 | 4 |
-| SN2201 out-of-band | 10 | 10 | 6 | 6 |
+| SN2201 out-of-band | 10 | 10 | 10 | 10 |
 | R7725 management | 6 | 6 | 6 | 6 |
-| R7725 UFM | 2 | 2 | 0 | 0 |
-| MSN4700 edge | 2 | 2 | 0 | 0 |
-| FG-3000G firewall | 2 | 2 | 0 | 0 |
-| VAST EBox | 12 | 8 | 0 | 0 |
-| Console | 1 | 1 | 0 | 0 |
-| Cabinets | 6 | 10 | 10 | 0 |
+| R7725 UFM | 2 | 2 | 2 | 2 |
+| MSN4700 edge | 2 | 2 | 2 | 2 |
+| FG-3000G firewall | 2 | 2 | 2 | 2 |
+| VAST EBox | 12 | 8 | 8 | 8 |
+| Console | 1 | 1 | 1 | 0 |
+| Cabinets | 6 | 11 | 11 | 0 |
 
-The $75,000 bundle covers six cabinets, 12 PDUs and a console. There is no standalone cabinet rate. Neither the bundle nor extrapolated unit prices cover this layout. The PDU slots still have gaps of 28 per feed. Other gaps include 128 NVMe units, 16 Ethernet switch cords, front-end and WAN optics, services, freight and spares. Software and support are excluded.
+The $75,000 bundle covers six cabinets, 12 PDUs and a console. There is no standalone cabinet rate. Neither the bundle nor extrapolated unit prices cover this layout. The PDU slots still have gaps of 30 per feed (46 required, 16 allocated). Other gaps include 128 NVMe units, 16 Ethernet switch cords, front-end and WAN optics, storage installation, other services, freight and spares. Software and support are excluded.
 
-NET-A/B have 96U combined. Patching and reserve use 22U, leaving 74U for 97U of equipment. The **23U shortfall** is four SN2201s (4U), two UFM servers (4U), two edge devices (4U), two firewalls (2U), eight EBoxes (8U) and one console (1U). Unplaced equipment consumes no modeled rack power; 966.8 kW covers only placed equipment. Storage demand is 256 TB, with 0 TB installed. Resolve placement and obtain matching prices before treating this as a complete procurement budget.
+The increase from $38,963,764.38 is **$1,317,593.82**. It comes solely from matching detail prices for four additional SN2201s, two UFM servers, two edge switches, two firewalls and eight EBoxes. Totals use source precision before rounding. No price was added for the console, the extra cabinet, additional PDUs or the $19,200 installation lot. Manual coverage can change the actual total. The original single-phase CORE migration at 0.97 MW receives only incremental allocations against existing sources; edited MW or nonstandard deployments require review.
+
+## Physical and electrical validation
+
+Keep the eight compute elevations unchanged. NET-A/B each retain U01–05 for blanking and U43–48 for patching. NET-C uses U01–04 for UFM, U05–08 for edge, U09–10 for firewalls, U11–14 for OOB, U15 for the console and U16–23 for EBoxes. This leaves U24–48 free. Across the three network racks, 97U of equipment plus 22U protected and 25U free account for all 144U. The model installs 800 TB usable against 256 TB requested, not the entire workbook storage option.
+
+NET-C adds 23.0 kW of provisional equipment loads to 966.8 kW, for **989.8 kW IT** (0.99 MW rounded). Console draw is unknown and excluded, not assumed physically zero. The design retains independent A/B feeds, five PDUs per compute rack per feed and two per network rack per feed at the default rating, targeting 60 kW per network path.
+
+Before approval, verify actual chassis heights, rails, depth, weight, rear PDU space, cable reach and bend clearance, floor loading, airflow and cooling. Confirm usable storage, shared OOB coverage, and whether redundant pairs may share one cabinet. Validate vendor peak loads including console and auxiliaries, plug and outlet counts, voltage, derating, branch protection, upstream capacity and full-load failover on either feed. A modeled U fit is not electrical or site sign-off.
 
 ## Reading exports
 

@@ -187,7 +187,7 @@ export const LAYER_OF: Record<PartKind, Layer> = {
   nas: "storage",
   mgmt: "management",
   manifold: "rack",
-  cdu: "rack", pdu: "rack", patching: "rack", reserve: "rack", inBand: "network",
+  cdu: "rack", pdu: "rack", console: "management", patching: "rack", reserve: "rack", inBand: "network",
   panel: "rack",
 };
 
@@ -211,7 +211,7 @@ export const KIND_LABELS: Record<PartKind, string> = {
   nas: "Storage node",
   mgmt: "Management server",
   manifold: "Coolant manifold",
-  cdu: "CDU", pdu: "Horizontal PDU", patching: "Patching", reserve: "Reserved", inBand: "In-band Ethernet",
+  cdu: "CDU", pdu: "Horizontal PDU", console: "Serial console", patching: "Patching", reserve: "Reserved", inBand: "In-band Ethernet",
   panel: "Fiber patch panel",
 };
 

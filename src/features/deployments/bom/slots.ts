@@ -348,6 +348,7 @@ export const SLOTS: readonly Slot[] = [
     id: "console_server",
     section: "network",
     label: "Serial console server",
+    kinds: ["console"],
     unit: "each",
     qty: lot,
     spec: () => "32-port, with LTE out-of-band access",
@@ -393,7 +394,7 @@ export const SLOTS: readonly Slot[] = [
     spec: (c, s) => {
       const p = STORAGE_PLATFORMS[c.storagePlatform];
       if (s.requiredStorageNodes > s.storageNodes) {
-        return `${p.node}; ${count(s.requestedStorageTb)} TB required; unplaced and unquoted; no installed capacity`;
+        return `${p.node}; ${count(s.requestedStorageTb)} TB required; ${s.storageNodes} of ${s.requiredStorageNodes} placed`;
       }
       return `${p.node}, about ${count(p.usableTb)} TB usable each; ${count(s.requestedStorageTb)} TB needed`;
     },
@@ -433,7 +434,7 @@ export const SLOTS: readonly Slot[] = [
     label: "Rack cabinets",
     unit: "each",
     qty: (s) => s.cabinets,
-    spec: (c) => c.layout ? "48U, 800 mm wide · 4 compute + NET-A/B · design requirement" : `${c.rackU}U, 800 x 1200 mm${hgx(c) ? "" : ", network racks; the rack-scale systems bring their own"}`,
+    spec: (c, s) => c.layout ? `48U, 800 mm wide · ${s.computeRacks} compute + ${s.networkRacks} network · design requirement` : `${c.rackU}U, 800 x 1200 mm${hgx(c) ? "" : ", network racks; the rack-scale systems bring their own"}`,
   },
   {
     id: "rack_pdu_a",

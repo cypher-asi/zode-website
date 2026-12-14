@@ -40,10 +40,28 @@ await upgradeCore(sql);
 const first = await snapshot();
 assert.equal(first.deployment.nodes, 64);
 assert.equal(first.phases[0].nodes, 64);
-assert.equal(first.report.bom_total_usd, 38963764.38 + 3 * 123);
-assert.equal(first.report.rack_cabinets[0].design.storageRequirement.pricing, "unquoted");
+assert.equal(first.report.bom_total_usd, 39927286.77);
+assert.equal(first.report.rack_cabinets[0].design.storageRequirement.pricing, "quoted");
 assert.ok(first.lines.find(l => l.description === "historical").superseded_at);
 assert.equal(Number(first.lines.find(l => l.description === "manual").unit_usd), 123);
 await upgradeCore(sql);
 assert.deepEqual(await snapshot(), first);
+// Reconstruct the ten-rack migration with partial manual storage coverage.
+await db.exec(`
+  update deployment_phases set mw = 0.97;
+  delete from deployment_bom_lines where quote_item_id is not null
+    and slot_id in ('storage_node','fabric_manager','edge_router','firewall');
+  update deployment_bom_lines set quantity = 6 where slot_id = 'oob_switch';
+`);
+assert.equal((await snapshot()).report.bom_total_usd, 38963764.38 + 369);
+await upgradeCore(sql);
+const expanded = await snapshot();
+assert.equal(Number(expanded.phases[0].mw), 0.99);
+assert.deepEqual(expanded.quotes, first.quotes);
+assert.deepEqual(expanded.items, first.items);
+assert.equal(expanded.report.bom_total_usd, first.report.bom_total_usd);
+assert.deepEqual(expanded.report.rack_cabinets[0].design, first.report.rack_cabinets[0].design);
+assert.equal(expanded.lines.filter(l => l.description === "manual").length, 1);
+await upgradeCore(sql);
+assert.deepEqual(await snapshot(), expanded);
 await db.close();

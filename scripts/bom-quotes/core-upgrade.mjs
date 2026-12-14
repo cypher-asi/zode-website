@@ -61,6 +61,22 @@ export function coreQuoteRows(quotes, stored) {
   return { additions, rows, candidates, originals };
 }
 
+// Recognize only the previous single-cluster migration, not manual MW edits.
+async function expansionUpgrade(d, phases) {
+  const [p] = phases;
+  if (d.nodes !== 64 || d.platform !== 'b300' || phases.length !== 1 || p.nodes !== 64 ||
+      p.platform !== 'b300' || p.cluster_copies !== 1 || Number(p.mw) !== 0.97 ||
+      p.cluster_config?.layout !== 'core' || p.cluster_config.nodes !== 64) return null;
+  const { phaseMw } = await import('../../src/features/deployments/bom/phase.ts');
+  const { readConfiguration, readOverrides } = await import('../../src/features/deployments/config/catalog.ts');
+  const deployment = { ...d, storageTbPerNode: d.storage_tb_per_node, configuration: readConfiguration(d.configuration) };
+  const phase = { ...p, configOverrides: readOverrides(p.config_overrides) };
+  phase.mw = phaseMw(deployment, phase);
+  return { deployment, phase, expansion: true };
+}
+
+const expansionSlots = new Set(['oob_switch', 'fabric_manager', 'edge_router', 'firewall', 'storage_node']);
+
 export async function coreBom(upgrade, quotes, items, lines) {
   const { phasePlan } = await import('../../src/features/deployments/bom/phase.ts');
   const { requiredSlots } = await import('../../src/features/deployments/bom/slots.ts');
@@ -72,7 +88,7 @@ export async function coreBom(upgrade, quotes, items, lines) {
     if (isRetiredSlot(line.slot_id) || line.superseded_at) continue;
     // Only retire exact imported allocations. Preserve edits, including null vs zero.
     const original = originals.get(line.quote_item_id)?.find(l => l.slot_id === line.slot_id);
-    if (original && original.quantity === Number(line.quantity) &&
+    if (!upgrade.expansion && original && original.quantity === Number(line.quantity) &&
         original.description === line.description && original.part_number === line.part_number &&
         original.notes === line.notes && original.manufacturer === line.manufacturer && original.url === line.url &&
         (original.unit_usd == null ? line.unit_usd == null : line.unit_usd != null &&
@@ -85,20 +101,27 @@ export async function coreBom(upgrade, quotes, items, lines) {
   const keepBundle = retained.some(l => l.part_number === '0577100' || l.description === 'AMAX Cluster');
   const gaps = new Map(plan.model.networkFit.unplaced.map(i => [i.slot, i.quantity]));
   const requirements = requiredSlots(plan.sizing, plan.config).filter(({ slot }) => {
-    // Full-system service lots and WAN optics for unplaced devices are not
-    // independently scoped to the installed configuration.
-    if (slot.section === 'services' || ['wan_optics', 'frontend_optics'].includes(slot.id)) return false;
+    // Only add newly placed equipment on replay; never refill unrelated edits.
+    if (upgrade.expansion && !expansionSlots.has(slot.id)) return false;
+    // Full-system services and optics still need independent scoping.
+    if (slot.section === 'services' || ['wan_optics', 'frontend_optics', 'storage_install'].includes(slot.id)) return false;
     return !keepBundle || ['compute', 'rack', 'storage', 'management'].includes(slot.section);
   }).map(row => ({ ...row, qty: row.qty - (gaps.get(row.slot.id) ?? 0) })).filter(row => row.qty > 0);
+  if (upgrade.expansion) {
+    // Do not recreate missing sources or replace existing 64-node lines.
+    const existing = new Set(items.map(i => i.id));
+    const allocations = coreHardware(candidates.filter(i => existing.has(i.id)), requirements, retained);
+    return { additions: [], rows: [], superseded, allocations, retained };
+  }
   const allocations = coreHardware(candidates, requirements, retained);
   return { additions, rows, superseded, allocations, retained };
 }
 
 export async function upgradeCore(sql) {
-  const [d] = await sql`select * from deployments where id = ${CORE_ID} and nodes = 32`;
+  const [d] = await sql`select * from deployments where id = ${CORE_ID} and nodes in (32, 64)`;
   if (!d) return;
   const phases = await sql`select * from deployment_phases where deployment_id = ${CORE_ID}`;
-  const upgrade = await coreUpgrade(d, phases);
+  const upgrade = d.nodes === 64 ? await expansionUpgrade(d, phases) : await coreUpgrade(d, phases);
   if (!upgrade) return;
   const { deployment, phase } = upgrade;
   const [quotes, items, lines] = await sql.transaction([
@@ -107,16 +130,18 @@ export async function upgradeCore(sql) {
     sql`select * from deployment_bom_lines where phase_id = ${phase.id}`,
   ], { readOnly: true });
   const { additions, rows, superseded, allocations } = await coreBom(upgrade, quotes, items, lines);
-  // One atomic statement. Every write depends on winning the 32 -> 64 transition.
+  // One atomic statement. Every write depends on winning the node-count or legacy MW transition.
   await sql`with upgraded as (
     update deployments set nodes = 64, name = ${deployment.name}
-    where id = ${CORE_ID} and nodes = 32 and name = ${d.name}
-      and exists (select 1 from deployment_phases where id = ${phase.id} and nodes = 32)
+    where id = ${CORE_ID} and nodes = ${d.nodes} and name = ${d.name}
+      and exists (select 1 from deployment_phases where id = ${phase.id} and nodes = ${d.nodes}
+        and mw is not distinct from ${phases[0].mw}::numeric)
     returning id
   ), resized as (
     update deployment_phases set nodes = 64, name = ${phase.name}, mw = ${phase.mw},
       cluster_config = ${JSON.stringify(phase.cluster_config)}::jsonb
-      where id = ${phase.id} and deployment_id in (select id from upgraded) returning id
+      where id = ${phase.id} and nodes = ${d.nodes} and mw is not distinct from ${phases[0].mw}::numeric
+        and deployment_id in (select id from upgraded) returning id
   ), new_quotes as (
     insert into deployment_quotes (id, deployment_id, position, vendor, reference, quoted_on, valid_until, quoted_total_usd, notes, seed_key)
     select q.id, d.id, q.position, q.vendor, q.reference, q.quoted_on, q.valid_until, q.quoted_total_usd, q.notes, q.seed_key
