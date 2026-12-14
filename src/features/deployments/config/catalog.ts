@@ -168,6 +168,7 @@ export interface ColumnConfig {
 
 /** One phase's configuration: the deployment's, what the phase overrides, and its platform. */
 export interface ResolvedConfig extends DeploymentConfig, ColumnConfig {
+  layout?: "core";
   platform: Platform;
 }
 

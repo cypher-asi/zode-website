@@ -545,6 +545,13 @@ export async function renderDeploymentPdf(
       .map((f) => ({ label: f.label, value: valueLabel(f.key, config[f.key]) })),
   );
 
+  if (config.layout === "core") {
+    w.facts("48U rack requirements", [
+      { label: "4 compute", value: "U01-04 KC0150, U05-36 nodes, U37-48 PDUs; 4 rear 0U PDUs", wide: true },
+      { label: "NET-A / NET-B", value: "37U equipment + 11U patching/reserve; U43-48 cable management", wide: true },
+      { label: "Per network rack", value: "50.45 kW provisional equipment budget; 60 kW design target per path", wide: true },
+    ]);
+  }
   w.rollout(d, today);
 
   const terms = termsAcross(d);

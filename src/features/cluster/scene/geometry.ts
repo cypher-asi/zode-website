@@ -152,6 +152,10 @@ export function drawRack(b: Buffers, rack: Rack, palette: Palette, hidden: Reado
     // Sides, roof and back are panels; the front stays open onto the equipment.
     b.box(-w, 0, -d, w, h, d, palette.fill, ["pz", "ny"]);
     b.edges(false, -w, 0, -d, w, h, d, palette.rack);
+    rack.rearPdus?.forEach((_, i) => {
+      const x = (i < 2 ? -1 : 1) * (w - 0.04 - (i % 2) * 0.055);
+      b.edges(false, x - 0.02, 0.25, -d - 0.01, x + 0.02, h - 0.25, -d + 0.05, palette.rack);
+    });
     // Equipment rails just behind the open front.
     for (const x of [-EQUIP_HALF - 0.02, EQUIP_HALF + 0.02]) {
       b.line(true, [x, RACK.frame / 2, FRONT + 0.01], [x, h - RACK.frame / 2, FRONT + 0.01], palette.rack);
@@ -162,7 +166,7 @@ export function drawRack(b: Buffers, rack: Rack, palette: Palette, hidden: Reado
   }
   for (const part of rack.parts) {
     const layer = LAYER_OF[part.kind];
-    if (hidden.has(layer)) continue;
+    if (hidden.has(layer) || part.kind === "reserve") continue;
     const color = palette.layers[layer];
     b.ranges.push({ start: b.triangles, partId: part.id });
     const [x0, y0, z0, x1, y1, z1] = partBox(part);

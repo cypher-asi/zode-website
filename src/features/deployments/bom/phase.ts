@@ -24,6 +24,7 @@ const largestFitting = (nodes: number): { size: number; copies: number } => {
 
 /** The builder's cluster of `nodes` under configuration `c`, its rows `rowLength` racks long. */
 export const clusterConfigOf = (c: ResolvedConfig, nodes: number, rowLength: number): ClusterConfig => ({
+  ...(c.layout ? { layout: c.layout } : {}),
   platform: c.platform as PlatformId,
   nodes,
   density: c.density,
@@ -44,7 +45,7 @@ export function phaseCluster(d: ConfigSource, phase: PhaseSource): PhaseCluster 
   const c = resolveConfig(d, phase);
   if (!Object.hasOwn(PLATFORMS, c.platform)) return null;
   const saved = phase.clusterConfig;
-  const split = saved ? { size: saved.nodes, copies: phase.clusterCopies } : largestFitting(Math.max(phase.nodes, 1));
+  const split = c.layout === "core" ? { size: 32, copies: 1 } : saved ? { size: saved.nodes, copies: phase.clusterCopies } : largestFitting(Math.max(phase.nodes, 1));
   return {
     config: clusterConfigOf(c, split.size, saved?.rowLength ?? DEFAULT_CLUSTER.rowLength),
     copies: split.copies,

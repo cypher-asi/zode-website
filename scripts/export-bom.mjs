@@ -24,7 +24,7 @@ if (!url || !deploymentId) {
 
 const sql = neon(url);
 const [deployment] = await sql`
-  select id, name, platform, cooling, networking, storage_tb_per_node, configuration
+  select id, name, nodes, platform, cooling, networking, storage_tb_per_node, configuration
   from deployments where id = ${deploymentId}`;
 if (!deployment) {
   console.error(`[bom:export] No deployment ${deploymentId}.`);

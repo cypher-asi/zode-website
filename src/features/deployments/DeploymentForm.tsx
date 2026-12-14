@@ -1,5 +1,6 @@
 "use client";
 
+import { coreSettings, isCoreDeployment } from "@/features/cluster/model/core";
 import {
   startTransition,
   useActionState,
@@ -63,7 +64,7 @@ type Settings = DeploymentConfig & ColumnConfig;
 
 const settingsOf = (d?: Deployment): Settings =>
   d
-    ? { ...d.configuration, cooling: d.cooling, networking: d.networking, storageTbPerNode: d.storageTbPerNode }
+    ? { ...d.configuration, cooling: d.cooling, networking: d.networking, storageTbPerNode: d.storageTbPerNode, ...(isCoreDeployment(d) ? coreSettings : {}) }
     : { ...DEFAULT_CONFIG, cooling: "liquid_dtc", networking: "infiniband", storageTbPerNode: 4 };
 
 const sourceOf = (s: Settings, platform: Platform): ConfigSource => {

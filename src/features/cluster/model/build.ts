@@ -1,3 +1,5 @@
+import { isCoreLayout } from "./core";
+import { coreCompute, coreNetwork, networkTargetKw } from "./coreRacks";
 import {
   FABRICS,
   GPUS_PER_NODE,
@@ -106,8 +108,8 @@ export interface BuildOptions {
 export function cordsOf(kind: PartKind, platform: PlatformId, fabric: FabricId): number {
   if (kind === "gpu") return PLATFORMS[platform].bill.powerCords;
   if (kind === "leaf" || kind === "spine") return FABRICS[fabric].compute.psus;
-  if (kind === "storageSwitch") return SUPPORT.storageSwitch.psus;
-  if (kind === "manifold" || kind === "panel") return 0;
+  if (kind === "storageSwitch" || kind === "inBand") return SUPPORT.storageSwitch.psus;
+  if (kind === "reserve" || kind === "patching" || kind === "pdu" || kind === "manifold" || kind === "panel") return 0;
   return 2;
 }
 
@@ -407,6 +409,11 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
   const platform = PLATFORMS[config.platform];
   const fabric = FABRICS[config.fabric];
   const shape = fabricShape(config.nodes * RAILS, platform.railGbps, fabric.compute.ports, config.oversubscription);
+  const core = isCoreLayout(config);
+  if (core) {
+    shape.leaves = 8;
+    shape.spines = 4;
+  }
   const storageTb = config.nodes * config.storagePerNode;
   const nas = options.storageNodes ?? (storageTb ? Math.max(2, Math.ceil(storageTb / SUPPORT.nas.usableTb)) : 0);
   const counts: Counts = {
@@ -420,13 +427,13 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
   const compute = Array.from({ length: computeCount }, (_, i) =>
     computeRack(config, i, i * config.density, Math.min(config.density, config.nodes - i * config.density)),
   );
-  const network = networkRacks(config, shape, computeCount, counts);
-  const { racks, rows } = layout(config, compute, network);
+  const network = core ? [coreNetwork(0), coreNetwork(1)] : networkRacks(config, shape, computeCount, counts);
+  const { racks, rows } = layout(config, core ? compute.map(coreCompute) : compute, network);
   const pdu = options.pdu ?? DEFAULT_PDU;
-  const dualFeed = options.dualFeed ?? true;
+  const dualFeed = core || (options.dualFeed ?? true);
   for (const rack of racks) {
     const cords = rack.parts.reduce((sum, p) => sum + cordsOf(p.kind, config.platform, config.fabric), 0);
-    rack.pdusPerFeed = pdusPerFeed(rack.kw, cords, pdu, dualFeed);
+    rack.pdusPerFeed = core && rack.kind === "compute" ? 5 : pdusPerFeed(core ? networkTargetKw : rack.kw, cords, pdu, dualFeed);
     rack.feeds = dualFeed ? 2 : 1;
   }
   const feedPdus = racks.reduce((sum, r) => sum + r.pdusPerFeed, 0);
@@ -466,7 +473,7 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
   const footprint =
     (Math.max(...xs) - Math.min(...xs) + RACK.width) * (Math.max(...zs) - Math.min(...zs) + RACK.depth + 2 * RACK.coldAisle);
 
-  const switches = ["leaf", "spine", "storageSwitch", "oob"].reduce((n, k) => n + count(k as PartKind), 0);
+  const switches = ["leaf", "spine", "storageSwitch", "inBand", "oob"].reduce((n, k) => n + count(k as PartKind), 0);
   const hostLinkCount = shape.hostLinks;
   const uplinkCount = shape.uplinks;
 
@@ -482,13 +489,15 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
     row("gpu", platform.label, `${gpus.toLocaleString("en-US")} GPUs`),
     row("leaf", fabric.compute.model, `${fabric.label}, ${speed}`),
     row("spine", fabric.compute.model, `${fabric.label}, ${speed}`),
-    row("storageSwitch", SUPPORT.storageSwitch.model, "400G"),
+    row("storageSwitch", core ? "SN5610" : SUPPORT.storageSwitch.model, "400G"),
+    row("inBand", "SN5610"),
+    row("cdu", "KC0150"),
     row("oob", SUPPORT.oob.model, "1G"),
     row("edge", SUPPORT.edge.model, "HA pair"),
     row("firewall", SUPPORT.firewall.model, "HA pair"),
     row("ufm", SUPPORT.ufm.model, "HA pair"),
     row("nas", SUPPORT.nas.model, storageTb ? `${storageTb.toLocaleString("en-US")} TB requested` : undefined),
-    row("mgmt", SUPPORT.mgmt.model),
+    row("mgmt", core ? "2U management server" : SUPPORT.mgmt.model),
     {
       layer: "rack",
       label: "Cabinet",
@@ -499,7 +508,7 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
     {
       layer: "rack",
       label: "Rack PDU",
-      model: `Switched, ${PDU_RATINGS[pdu].label}`,
+      model: core ? "Compute: 6 horizontal + 4 rear each; network sized for 60 kW per path" : `Switched, ${PDU_RATINGS[pdu].label}`,
       qty: feedPdus * (dualFeed ? 2 : 1),
       detail: dualFeed ? `${feedPdus.toLocaleString("en-US")} each on the A and B feeds` : "Single feed",
     },
@@ -549,7 +558,7 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
       fp4Exaflops: (gpus * platform.fp4Pflops) / 1000,
       fabricTbps: (gpus * platform.railGbps) / 1000,
       railGbps: platform.railGbps,
-      storageTb: nas * SUPPORT.nas.usableTb,
+      storageTb: (core ? 0 : nas) * SUPPORT.nas.usableTb,
       leaves: shape.leaves,
       spines: shape.spines,
       switches,

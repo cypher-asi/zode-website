@@ -215,3 +215,11 @@
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
+
+.elevation[data-core] {
+  grid-template-rows: repeat(var(--units), 13px);
+}
+
+.elevation[data-core] .unitNo {
+  width: 40px;
+}
