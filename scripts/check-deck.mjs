@@ -32,6 +32,7 @@ const viewer = load("features/deck/viewer.ts", {
 });
 const slides = [{ id: "cover" }, { id: "raise" }];
 const mocks = {
+  "@/features/deck/origin": load("features/deck/origin.ts"),
   "@/features/deck/viewer": viewer,
   "@/features/deck/access": { isDeckPrint: async () => false },
   "@/features/deck/DeckGate": { DeckGate: "entry" },
@@ -169,7 +170,16 @@ const submit = (event) => interval.POST(post("interval", event)).then((res) => r
 assert.equal(await submit(events[0]), 204);
 assert.equal(await submit({ ...events[0], slide: "unknown" }), 400);
 assert.equal(await submit({ ...events[0], session: first }), 403);
+// Next normalizes loopback IPs in request.url but preserves the original Host.
+for (const [handler, path, body] of [[interval, "interval", events[0]], [entry, "enter", { email: "local@example.org" }]]) {
+  for (const [origin, expected] of [["http://127.0.0.1:34562", 204], ["http://localhost:34562", 403], ["http://127.0.0.1:34563", 403]]) {
+    const req = new Request(`http://localhost:34562/deck/${path}`, {
+      method: "POST", headers: { host: "127.0.0.1:34562", origin, "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    assert.equal((await handler.POST(req)).status, expected);
+  }
+}
 jar.clear();
 assert.equal(await submit(events[0]), 403);
-assert.equal(writes.length, 1);
+assert.equal(writes.length, 2);
 console.log("Deck checks passed.");
