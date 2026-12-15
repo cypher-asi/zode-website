@@ -1639,3 +1639,25 @@ create unique index if not exists deployment_quotes_chassis_idx
 
 -- Retain the pre-upgrade CORE allocations for backup, not active costing.
 alter table deployment_bom_lines add column if not exists superseded_at timestamptz;
+
+-- Self-reported deck addresses are not accounts or room memberships.
+create table if not exists deck_sessions (
+  id uuid primary key default gen_random_uuid(),
+  token_hash text unique not null,
+  email text not null check (length(email) between 3 and 254),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '24 hours'
+);
+create index if not exists deck_sessions_email_idx on deck_sessions (email);
+
+-- Each visible page opening gets a visit ID; retries reuse the same event ID.
+create table if not exists deck_intervals (
+  session_id uuid not null references deck_sessions(id) on delete cascade,
+  visit_id uuid not null,
+  event_id uuid not null,
+  slide_id text not null,
+  started_ms bigint not null,
+  ended_ms bigint not null check (ended_ms - started_ms between 0 and 15000),
+  received_at timestamptz not null default now(),
+  primary key (session_id, event_id)
+);
