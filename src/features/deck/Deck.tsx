@@ -14,6 +14,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import type { PolicyMap } from "./policyTypes";
+import { createDeckTracker, watchDeckSlide } from "./tracking";
 import { ShareMenu } from "./ShareMenu";
 import { PAGING_KEYS, SlideView, hasHead } from "./Slide";
 import { PUBLIC_SLIDES, type Slide } from "./slides";
@@ -21,7 +22,7 @@ import styles from "./Deck.module.css";
 
 /**
  * The slide whose section name shows on each slide. One without a name (the
- * cover, close and gate, which have no head band) borrows its neighbour's (the
+ * cover and close, which have no head band) borrows its neighbour's (the
  * close the one before, the cover the one after), so the name fades out and
  * in rather than also changing size.
  */
@@ -32,8 +33,8 @@ const namedFor = (slides: readonly Slide[]): number[] =>
     return before >= 0 ? before : slides.findIndex(hasHead);
   });
 const PUBLIC_IDS: ReadonlySet<string> = new Set(PUBLIC_SLIDES.map((slide) => slide.id));
-/** Past the gate: only readers with data room access are sent these. */
-const isConfidential = (slide: Slide) => !PUBLIC_IDS.has(slide.id) && slide.kind !== "gate";
+/** The later financial slides carry a confidentiality label. */
+const isConfidential = (slide: Slide) => !PUBLIC_IDS.has(slide.id);
 /** How long a slide that's leaving keeps its content, so it fades with the slide rather than before it. */
 const LEAVE_MS = 450;
 /** Wheel travel that turns one slide, and the pause after, so one fling doesn't skip several. */
@@ -134,12 +135,13 @@ export function DeckGround(): ReactElement {
 }
 
 export function Deck({
+  session,
   slides,
   initialSlide,
   policy,
   pdfHref,
 }: {
-  /** The whole deck for readers with data room access; for everyone else, the public slides and the gate. */
+  session: string | null;
   slides: readonly Slide[];
   initialSlide: number;
   /** The policy slide's map, or null when the tracker couldn't be read. */
@@ -194,6 +196,10 @@ export function Deck({
     setShareOpen(false);
   }
   const slide = slides[index];
+  const tracker = useMemo(() => session ? createDeckTracker(session) : null, [session]);
+  useEffect(() => {
+    if (tracker && !overview && !printing) return watchDeckSlide(tracker, slide.id);
+  }, [tracker, slide.id, overview, printing]);
   const controls = nearBottom || touched || overview || shareOpen;
 
   const go = useCallback(

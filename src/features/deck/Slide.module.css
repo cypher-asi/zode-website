@@ -413,7 +413,7 @@
   flex: none;
 }
 
-/* The slides behind the data room gate: a lock and label in the number's type, just before it. */
+/* The slides marked confidential: a lock and label in the number's type, just before it. */
 .confidential {
   display: inline-flex;
   flex: none;
@@ -4192,8 +4192,7 @@ a.measureTitle:focus-visible {
 
 /* Cover: the title left, a render bleeding off the right. */
 .slide[data-kind="cover"] .main,
-.slide[data-kind="close"] .main,
-.slide[data-kind="gate"] .main {
+.slide[data-kind="close"] .main {
   padding-top: 0;
 }
 
@@ -4446,35 +4445,6 @@ a.measureTitle:focus-visible {
   margin-inline: auto;
 }
 
-/* The gate's sections behind it, one row of cells joined by hairlines, each under a lock. */
-.locked {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  margin: calc(2.4 * var(--u)) 0 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--rule);
-}
-
-.lockedPage {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6em;
-  padding: calc(0.7 * var(--u)) calc(1 * var(--u));
-  font-family: var(--font-mono);
-  font-size: calc(0.72 * var(--u));
-  font-weight: 500;
-  letter-spacing: var(--eyebrow-tracking);
-  line-height: 1.4;
-  text-transform: uppercase;
-  color: var(--fg-2);
-}
-
-.lockedPage + .lockedPage {
-  border-left: 1px solid var(--rule);
-}
-
 .actions {
   display: flex;
   gap: calc(1 * var(--u));
@@ -4636,7 +4606,7 @@ a.measureTitle:focus-visible {
 
 /* The page's top band clears the header's by this much; the bands' heights are all `useFit` measures, so it's padding. */
 .slide[data-compact] .head,
-.slide[data-compact]:is([data-kind="cover"], [data-kind="close"], [data-kind="gate"]) .main {
+.slide[data-compact]:is([data-kind="cover"], [data-kind="close"]) .main {
   padding-top: 20px;
 }
 
@@ -6323,22 +6293,6 @@ a.measureTitle:focus-visible {
 }
 
 /* Close: the calls to action full width, at a thumb's height. */
-.slide[data-compact] .locked {
-  flex-direction: column;
-  align-self: stretch;
-  margin-top: 24px;
-}
-
-.slide[data-compact] .lockedPage {
-  padding: 10px 12px;
-  font-size: var(--text-2xs);
-}
-
-.slide[data-compact] .lockedPage + .lockedPage {
-  border-top: 1px solid var(--rule);
-  border-left: 0;
-}
-
 .slide[data-compact] .actions {
   flex-direction: column;
   align-self: stretch;

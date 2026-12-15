@@ -341,19 +341,12 @@ export type Slide =
       };
     })
   | (Base & { kind: "close"; lede: string; contact: string })
-  /** Ends the public deck, in place of the slides kept for the data room. */
-  /** `locked` names the sections behind it, listed under the lede; ./access fills it from the full deck. */
-  | (Base & { kind: "gate"; lede: string; loginHref: string; locked: readonly string[] })
   /** `cited` is every source a slide in the full deck cites. */
   | (Base & { kind: "sources"; cited: readonly SourceId[] });
 
 export type SlideKind = Slide["kind"];
 
-/**
- * The slides anyone can read, up to the competitive advantage. The rest of the deck
- * (slides.full.ts) is sent only to readers with data room access; everyone
- * else gets `GATE` after these.
- */
+/** Opening slides, before the confidential label begins. */
 export const PUBLIC_SLIDES: readonly Slide[] = [
   {
     id: "cover",
@@ -563,19 +556,6 @@ export const PUBLIC_SLIDES: readonly Slide[] = [
     sources: ["heatmap", "transformers", "newYork", "texas", "cushmanCost"],
   },
 ];
-
-/** The public deck's last slide. Logging in comes back to it, which a member then reads as the first of the data room's slides. */
-export const GATE: Extract<Slide, { kind: "gate" }> = {
-  id: "gate",
-  kind: "gate",
-  section: "Data room",
-  eyebrow: "Data room",
-  title: "The raise is in the data room.",
-  lede: "These pages are shared with investors who have VDR access.",
-  ground: "ink",
-  loginHref: `/login?next=${encodeURIComponent(`/deck?slide=${PUBLIC_SLIDES.length + 1}`)}`,
-  locked: [],
-};
 
 /**
  * Off the sequence: the demand slide opens each over the deck, from the
