@@ -26,25 +26,25 @@ const UNIT: Slide = {
     {
       icon: "rate",
       byMode: {
-        offtake: { value: "$5.00", label: "Contracted price per GPU-hour, 5-year term" },
-        merchant: { value: "$6.50", label: "Merchant price per GPU-hour, 100% utilized" },
-        inference: { value: "$16.90", label: "Inference net revenue per GPU-hour" },
+        offtake: { value: "$5.00", label: "Contracted price per GPU-hour, take-or-pay" },
+        merchant: { value: "$9.00", label: "Merchant price per GPU-hour, 96% utilized" },
+        inference: { value: "$16.90", label: "Net per inference GPU-hour, 90% utilized" },
       },
     },
     {
       icon: "profit",
       byMode: {
-        offtake: { value: "$26.3M", label: "Year 1 net profit, after all costs" },
-        merchant: { value: "$37.8M", label: "Year 1 net profit, after all costs" },
-        inference: { value: "$209.3M", label: "Year 1 net profit, after all costs" },
+        offtake: { value: "$22.4M", label: "Annualized launch revenue per MW" },
+        merchant: { value: "$38.8M", label: "Annualized launch revenue per MW" },
+        inference: { value: "$68.2M", label: "Annualized launch revenue per MW" },
       },
     },
     {
       icon: "revenue",
       byMode: {
         offtake: { value: "$89.7M", label: "Annual contracted revenue at $5/GPU-hr" },
-        merchant: { value: "$116.6M", label: "Annual merchant revenue at $6.50/GPU-hr" },
-        inference: { value: "$303.2M", label: "Annual inference revenue at $16.90/GPU-hr" },
+        merchant: { value: "$155.0M", label: "Annual merchant revenue at $9.00/GPU-hr" },
+        inference: { value: "$272.9M", label: "Annual inference revenue at $16.90/GPU-hr" },
       },
     },
   ],
@@ -142,11 +142,11 @@ const PIPELINE: Slide = {
   ],
   plan: BUILD_OUT_PLAN,
   planNote: [
-    "Every MW earns $22.4M a year contracted, $29.2–75.8M",
-    "as merchant or inference, and is valued at $50–75M.",
+    "At launch, 1 MW earns $22.4M a year contracted,",
+    "$38.8M merchant or $68.2M inference.",
   ],
   planBasis:
-    "Annual revenue per MW of IT load at $5.00 contracted, $6.50 merchant and $16.90 inference per GPU-hour. Value per MW as CoreWeave, Nebius and IREN traded on October 13, 2026.",
+    "Annualized at 512 GPUs/MW: $5 contracted at 100%, $9 merchant at 96% and $16.90 inference at 90% utilization. $50–75M/MW valuation benchmark from CoreWeave, Nebius and IREN traded on October 13, 2026.",
   sources: ["evPerMw"],
 };
 
@@ -164,11 +164,11 @@ const FINANCE: Slide = {
       icon: "revenue",
       title: "Compute",
       kind: "revenue",
-      purpose: "Revenue per year",
-      total: "$49.1M",
+      purpose: "Launch run rate",
+      total: "$53.5M",
       parts: [
-        { label: "Offtake", value: "$11.2M", share: 0.5, detail: "32 nodes · 256 GPUs at $5.00/GPU-hr" },
-        { label: "Inference", value: "$37.9M", share: 0.5, detail: "32 nodes · 256 GPUs at $16.90/GPU-hr" },
+        { label: "Merchant", value: "$19.4M", share: 0.5, detail: "256 GPUs · $9/hr · 96% utilization" },
+        { label: "Inference", value: "$34.1M", share: 0.5, detail: "256 GPUs · $16.90/hr · 90% utilization" },
       ],
     },
     {
@@ -176,10 +176,10 @@ const FINANCE: Slide = {
       title: "GPU",
       kind: "cost",
       purpose: "64 nodes · 512 B300 GPUs",
-      total: "$35.2M",
+      total: "$44.8M",
       parts: [
-        { label: "Equity", value: "$17.6M", share: 0.5, detail: "50% of cost" },
-        { label: "Debt", value: "$17.6M", share: 0.5, detail: "Secured on the GPUs" },
+        { label: "Equity", value: "$22.4M", share: 0.5, detail: "50% of cost" },
+        { label: "Debt", value: "$22.4M", share: 0.5, detail: "Secured on the GPUs" },
       ],
     },
     {
@@ -205,8 +205,8 @@ const FINANCE: Slide = {
       ],
     },
   ],
-  total: { label: "Total cost", value: "$41.2M", detail: "$20.6M equity · $20.6M debt" },
-  note: "Preliminary, fully utilized: half on a 5-year offtake at $5.00/GPU-hr, half as inference at $16.90 net. GPUs at $550K per node before tax and setup; data center at the ~$5M/MW target; land and power at $1M/MW.",
+  total: { label: "Total cost", value: "$50.8M", detail: "$25.4M equity · $25.4M debt" },
+  note: "Illustrative owned site, not a project forecast. Half merchant, half inference at launch. Hardware at $87,500 per GPU before setup; data center at the ~$5M/MW target; land and power at $1M/MW.",
 };
 
 /** The founder, the team's network and the key advisors; also read by the company profile (features/profile). */
@@ -360,13 +360,12 @@ const RAMP: Slide = {
   quarters: fromFirstYear(REVENUE_RAMP.quarters),
   months: fromFirstYear(REVENUE_RAMP.months),
   years: fromFirstYear(REVENUE_RAMP.years),
-  note: `Preliminary, from ZODE's master model of November 10, 2026 (${REVENUE_RAMP.model}, ZODE ASCENT data room), base case to December 2030, with Big Watt adding 30 MW a quarter from June 2027 to 570 MW, and 250 MW of generic future sites added in 2029, growing 20% a year. Each bar is the period's consolidated revenue, split into its cash costs, its debt service and the cash left: the model's EBITDA less interest paid and debt repaid, before spending on new sites and GPUs, which project debt and equity fund. Depreciation isn't cash, so it isn't shown. Op costs are colocation rent and site and cluster operations. TopCo is ZODE Inc.'s staffing and G&A.`,
+  note: `Preliminary, from ZODE's master model of December 14, 2026 (${REVENUE_RAMP.model}), base case to December 2030, with Big Watt adding 30 MW a quarter from June 2027 to 450 MW by December 2030, and 250 MW of generic future sites added in 2029, growing 20% a year. Each bar is the period's consolidated revenue, split into its cash costs, its debt service and the cash left: the model's EBITDA less interest paid and debt repaid, before spending on new sites and GPUs, which project debt and equity fund. Depreciation isn't cash, so it isn't shown. Op costs are colocation rent and site and cluster operations. TopCo is ZODE Inc.'s staffing and G&A.`,
 };
 
 /**
- * From the ZODE ASCENT data room: ZODE_MasterModel_26.11.10.xlsx, base case to
- * December 2030 as the room's summaries cut it. Each company's layers are all
- * of its capital, and each row's stack is the sum of its companies'. Debt is
+ * Source: ZODE_MasterModel_26.12.14.xlsx, base case to
+ * December 2030 as the room's summaries cut it. Each row aggregates initial project funding. Debt is
  * what the site build and the first GPU generation draw; Big Watt is its first
  * 30 MW block, before the blocks that follow it each quarter. Update with each
  * new model.
@@ -376,14 +375,14 @@ const RAISE: Slide = {
   kind: "raise",
   section: "Capital raise",
   eyebrow: "Capital raise",
-  title: "Raising the seed and project finance.",
+  title: "Raising the pre-seed and project finance.",
   ground: "paper",
   topco: {
     name: "ZODE Inc.",
     value: "$55M",
-    basis: "Seed SAFE · $300M post-money cap",
-    detail: "Team, development and the common equity of each project",
-    uses: "$45.6M to the projects · $17.7M team and G&A to 2028",
+    basis: "Pre-seed SAFE · $300M post-money cap",
+    detail: "Project equity, team and G&A",
+    uses: "$45.6M projects + $17.7M overhead to 2028 · $8.3M gap",
   },
   projects: [
     {
@@ -392,7 +391,7 @@ const RAISE: Slide = {
       computeCo: {
         detail: "512 B300 GPUs · 1 MW",
         layers: [
-          { label: "ZODE equity", kind: "equity", source: "zode", amount: 25_555_816, terms: "Seed" },
+          { label: "ZODE equity", kind: "equity", source: "zode", amount: 25_555_816, terms: "Pre-seed" },
           { label: "Bank debt", kind: "debt", amount: 13.44e6, terms: "30% · 10%" },
           { label: "Mezz debt", kind: "debt", amount: 8.96e6, terms: "20% · 15%" },
         ],
@@ -404,16 +403,16 @@ const RAISE: Slide = {
       propCo: {
         detail: "Buys and converts 30 MW",
         layers: [
-          { label: "ZODE pref", kind: "equity", source: "zode", amount: 10e6, terms: "Seed · A · 12%" },
+          { label: "ZODE pref", kind: "equity", source: "zode", amount: 10e6, terms: "Pre-seed · A · 12%" },
           { label: "Class A pref", kind: "equity", amount: 10e6, terms: "12%" },
-          { label: "Class B pref", kind: "equity", amount: 102_195_609, terms: "12%" },
+          { label: "Class B pref", kind: "equity", amount: 105_798_150, terms: "12%" },
           { label: "Construction", kind: "debt", amount: 84_786_240, terms: "40% LTC · 10%" },
         ],
       },
       computeCo: {
         detail: "18,420 GPUs · 30 MW",
         layers: [
-          { label: "Pref equity", kind: "equity", amount: 546_776_643, terms: "15%" },
+          { label: "Pref equity", kind: "equity", amount: 633_111_629, terms: "15%" },
           { label: "Bank debt", kind: "debt", amount: 483.525e6, terms: "30% · 13%" },
           { label: "Mezz debt", kind: "debt", amount: 322.35e6, terms: "20% · 16%" },
         ],
@@ -425,7 +424,7 @@ const RAISE: Slide = {
       computeCo: {
         detail: "15,360 GPUs · 30 MW",
         layers: [
-          { label: "ZODE pref", kind: "equity", source: "zode", amount: 10e6, terms: "Seed" },
+          { label: "ZODE pref", kind: "equity", source: "zode", amount: 10e6, terms: "Pre-seed" },
           { label: "Pref equity", kind: "equity", amount: 411.2e6, terms: "10%" },
           { label: "Prepayments", kind: "debt", amount: 605_491_200, terms: "Offtake · 30%" },
           { label: "GPU debt", kind: "debt", amount: 536_908_800, terms: "Bank + mezz" },
@@ -437,34 +436,34 @@ const RAISE: Slide = {
     {
       row: "topco",
       label: "Top Co",
-      raising: { value: "$55M", label: "Seed" },
-      layers: [{ label: "Seed SAFE", kind: "equity", amount: 55e6, terms: "$300M post-money cap" }],
+      raising: { value: "$55M", label: "Pre-seed" },
+      layers: [{ label: "Pre-seed SAFE", kind: "equity", amount: 55e6, terms: "$300M post-money cap" }],
     },
     {
       row: "propco",
       label: "Prop Cos",
-      raising: { value: "$112M", label: "Pref equity" },
+      raising: { value: "$116M", label: "Pref equity" },
       layers: [
         { label: "ZODE pref", kind: "equity", source: "zode", amount: 10e6, terms: "Calgary A · 12%" },
         { label: "Class A pref", kind: "equity", amount: 10e6, terms: "12%" },
-        { label: "Class B pref", kind: "equity", amount: 102_195_609, terms: "12%" },
+        { label: "Class B pref", kind: "equity", amount: 105_798_150, terms: "12%" },
         { label: "Construction loan", kind: "debt", amount: 84_786_240, terms: "40% LTC · 10%" },
       ],
     },
     {
       row: "computeco",
       label: "Compute Cos",
-      raising: { value: "$958M", label: "Pref equity" },
+      raising: { value: "$1.04B", label: "Pref equity" },
       layers: [
         { label: "ZODE equity", kind: "equity", source: "zode", amount: 25_555_816, terms: "Toronto" },
         { label: "ZODE pref", kind: "equity", source: "zode", amount: 10e6, terms: "Big Watt" },
-        { label: "Pref equity", kind: "equity", amount: 546_776_643 + 411.2e6, terms: "Calgary 15% · Big Watt 10%" },
+        { label: "Pref equity", kind: "equity", amount: 633_111_629 + 411.2e6, terms: "Calgary 15% · Big Watt 10%" },
         { label: "Prepayments", kind: "debt", amount: 605_491_200, terms: "Big Watt offtake · 30%" },
-        { label: "GPU debt", kind: "debt", amount: 22.4e6 + 805.875e6 + 536_908_800, terms: "30% bank + 20% mezz" },
+        { label: "GPU debt", kind: "debt", amount: 22.4e6 + 805.875e6 + 536_908_800, terms: "Bank + mezz, subject to cap" },
       ],
     },
   ],
-  note: "Preliminary, from ZODE's master model of November 10, 2026, base case to December 2030. Each company's figure is all of its capital: equity, offtake prepayments and debt. ZODE Inc.'s equity in a project comes from the seed, so it's counted in the $55M, not raised again. Debt is what the site build and the first GPU generation draw, Big Watt's for its first 30 MW; Calgary's $10M acquisition loan is repaid by its construction loan, so it isn't counted twice. GPU debt and prepayments together are capped at 85% of hardware.",
+  note: "Preliminary, from ZODE's master model of December 14, 2026, base case to December 2030. Initial financing only. Big Watt equity covers first-block deposits and fees before launch, not subsequent calls. ZODE Inc.'s equity in a project comes from the pre-seed, so it's counted in the $55M, not raised again. Debt is what the site build and the first GPU generation draw, Big Watt's for its first 30 MW; Calgary's $10M acquisition loan is repaid by its construction loan, so it isn't counted twice. GPU debt and prepayments together are capped at 85% of hardware.",
 };
 
 const CLOSE: Slide = {
@@ -474,7 +473,7 @@ const CLOSE: Slide = {
   eyebrow: "ZODE",
   title: "The industrialization of intelligence.",
   ground: "ink",
-  lede: "Raising seed plus initial project preferred equity.",
+  lede: "Raising pre-seed plus initial project preferred equity.",
   contact: "hello@zode.org · zode.org",
 };
 
