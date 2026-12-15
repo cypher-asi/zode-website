@@ -1,8 +1,9 @@
+import { sameDeckOrigin } from "@/features/deck/origin";
 import { enterDeck } from "@/features/deck/viewer";
 
 export async function POST(request: Request): Promise<Response> {
   const reply = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
-  if (request.headers.get("origin") !== new URL(request.url).origin) return reply(403);
+  if (!sameDeckOrigin(request)) return reply(403);
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return reply(415);
   const data = await request.json().catch(() => null);
   try {
