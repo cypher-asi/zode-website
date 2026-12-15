@@ -1,26 +1,7 @@
 /**
- * Prints the investor deck (/deck) to PDF twice: the public slides ending on
- * the gate, and the whole deck. Every production build runs it after
- * `next build` (`postbuild`) with `--deploy`: it starts the site it just
- * built, prints it, and uploads both to the private Blob store
- * (BLOB_READ_WRITE_TOKEN, already set on the project), where /deck/pdf
- * hands them out (src/features/deck/pdf.ts). So the PDFs always match the
- * deck that's deployed; a failed print fails the build rather than leave
- * them behind it. Preview builds skip it.
- *
- * The full deck is behind data room access. The server started here gets a
- * random `DECK_PRINT_KEY`, and the print sends it back (access.ts), so no
- * one's session or share link is involved and no deployed server knows a key.
- *
- * Run by hand against the dev server (`npm run dev`) to write them to
- * ~/Downloads; it prints the full deck too if the server and this share a
- * DECK_PRINT_KEY (e.g. from .env.local):
- *
- *   npm run deck:pdf -- [--out ~/Downloads]
- *
- * DECK_URL prints another origin. Locally it drives Chrome, Chromium or Brave
- * (CHROME sets its path); on Vercel, the Chromium in @sparticuz/chromium.
- * Fails if a page count is off or a version printed with the wrong slides.
+ * Print the full deck after a production build and upload one private PDF.
+ * The loopback build server alone gets the temporary print key. To print
+ * locally, set the same DECK_PRINT_KEY on the dev server and this script.
  */
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -31,7 +12,7 @@ import { delimiter, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { put } from "@vercel/blob";
 import { PDFDocument } from "pdf-lib";
-import { DECK_PDFS, DECK_PRINT_HEADER } from "../src/features/deck/pdf.ts";
+import { DECK_PDF, DECK_PRINT_HEADER } from "../src/features/deck/pdf.ts";
 
 const ROOT = new URL("../", import.meta.url).pathname;
 const CDP_PORT = 9335;
@@ -137,11 +118,11 @@ async function connect() {
   return { ws, send, evaluate };
 }
 
-/** One version of the deck as PDF bytes, checked against what the page laid out. */
-async function printDeck({ send, evaluate }, url, version, key) {
+/** The full deck as PDF bytes, checked against what the page laid out. */
+async function printDeck({ send, evaluate }, url, key) {
   // Asking not to be tracked keeps the print out of the site's analytics.
   const headers = { DNT: "1", "Sec-GPC": "1" };
-  if (version === "full") headers[DECK_PRINT_HEADER] = key;
+  headers[DECK_PRINT_HEADER] = key;
   await send("Network.setExtraHTTPHeaders", { headers });
   await send("Emulation.setEmulatedMedia", { media: "screen" });
   await send("Page.navigate", { url });
@@ -173,17 +154,11 @@ async function printDeck({ send, evaluate }, url, version, key) {
   await evaluate("document.fonts.ready.then(() => true)");
 
   // Each slide is a page; the detail slides that open from one on screen aren't printed.
-  const { pages, gated } = await evaluate(`({
+  const { pages, complete } = await evaluate(`({
     pages: document.querySelector("[data-slot]").parentElement.querySelectorAll(":scope > section").length,
-    gated: !!document.querySelector('[data-slot] [data-kind="gate"]'),
+    complete: !!document.querySelector('[data-slot] [data-kind="sources"]'),
   })`);
-  if (gated !== (version === "public")) {
-    throw new Error(
-      version === "full"
-        ? "The full deck printed gated; the server didn't take the print's DECK_PRINT_KEY."
-        : "The public deck printed without its gate.",
-    );
-  }
+  if (!complete) throw new Error("Refusing to print an incomplete deck.");
 
   const { data } = await send("Page.printToPDF", {
     preferCSSPageSize: true,
@@ -192,14 +167,15 @@ async function printDeck({ send, evaluate }, url, version, key) {
   });
   const pdf = await PDFDocument.load(Buffer.from(data, "base64"));
   if (pdf.getPageCount() !== pages) {
-    throw new Error(`The ${version} PDF has ${pdf.getPageCount()} pages for ${pages} slides; a slide spilled onto another page.`);
+    throw new Error(`The full PDF has ${pdf.getPageCount()} pages for ${pages} slides; a slide spilled onto another page.`);
   }
-  pdf.setTitle(version === "full" ? "ZODE investor deck (confidential)" : "ZODE investor deck");
+  pdf.setTitle("ZODE investor deck (confidential)");
   pdf.setAuthor("ZODE");
   return { bytes: await pdf.save(), pages };
 }
 
 const key = args.deploy ? randomBytes(32).toString("base64url") : process.env.DECK_PRINT_KEY;
+if (!key) throw new Error("Printing the deck requires DECK_PRINT_KEY.");
 const { site, url } = args.deploy
   ? await startSite(key)
   : { site: null, url: process.env.DECK_URL ?? "http://localhost:3000/deck" };
@@ -225,24 +201,20 @@ try {
   await page.send("Network.enable");
   await page.send("Emulation.setDeviceMetricsOverride", { ...VIEWPORT, deviceScaleFactor: 1, mobile: false });
 
-  const versions = key ? ["public", "full"] : ["public"];
-  if (!key) console.log("No DECK_PRINT_KEY, so printing the public deck only.");
-  for (const version of versions) {
-    const { bytes, pages } = await printDeck(page, url, version, key);
-    const { pathname, filename } = DECK_PDFS[version];
-    if (args.deploy) {
-      await put(pathname, Buffer.from(bytes), {
-        access: "private",
-        addRandomSuffix: false,
-        allowOverwrite: true,
-        contentType: "application/pdf",
-      });
-      console.log(`[deck:pdf] Uploaded the ${version} deck, ${pages} pages, to ${pathname}`);
-    } else {
-      const out = join(expand(args.out), filename);
-      await writeFile(out, bytes);
-      console.log(`Wrote the ${version} deck, ${pages} pages, to ${out}`);
-    }
+  const { bytes, pages } = await printDeck(page, url, key);
+  const { pathname, filename } = DECK_PDF;
+  if (args.deploy) {
+    await put(pathname, Buffer.from(bytes), {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/pdf",
+    });
+    console.log(`[deck:pdf] Uploaded the full deck, ${pages} pages, to ${pathname}`);
+  } else {
+    const out = join(expand(args.out), filename);
+    await writeFile(out, bytes);
+    console.log(`Wrote the full deck, ${pages} pages, to ${out}`);
   }
   page.ws.close();
 } finally {

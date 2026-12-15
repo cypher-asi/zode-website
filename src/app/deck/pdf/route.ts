@@ -1,8 +1,8 @@
 import { get } from "@vercel/blob";
 import { after } from "next/server";
-import { seesFullDeck } from "@/features/deck/access";
+import { deckSession } from "@/features/deck/viewer";
 import { recordDeckDownload } from "@/features/deck/activity";
-import { DECK_PDFS } from "@/features/deck/pdf";
+import { DECK_PDF } from "@/features/deck/pdf";
 
 /** Opened in place of the file, so it says so and leads back to the deck the reader came from. */
 const unavailable = (room: string | undefined) => {
@@ -15,15 +15,15 @@ const unavailable = (room: string | undefined) => {
   );
 };
 
-/**
- * The deck as a PDF: the whole deck for readers with data room access (signed
- * in, or with a room's share token as `?room=`, passed on from the deck's own
- * address), the public slides for everyone else. Never cached, as the answer
- * depends on who asks. Each download goes in the reader's rooms' activity.
- */
 export async function GET(request: Request): Promise<Response> {
   const room = new URL(request.url).searchParams.get("room") ?? undefined;
-  const pdf = DECK_PDFS[(await seesFullDeck(room)) ? "full" : "public"];
+  if (!(await deckSession())) {
+    return new Response(null, {
+      status: 303,
+      headers: { Location: room ? `/deck?${new URLSearchParams({ room })}` : "/deck", "Cache-Control": "private, no-store" },
+    });
+  }
+  const pdf = DECK_PDF;
   let blob: Awaited<ReturnType<typeof get>>;
   try {
     blob = await get(pdf.pathname, { access: "private" });

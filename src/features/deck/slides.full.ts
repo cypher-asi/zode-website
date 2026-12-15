@@ -3,12 +3,7 @@ import { BUILD_OUT_PLAN } from "./plan";
 import { REVENUE_RAMP } from "./revenueRamp";
 import { DEMAND_DETAILS, LOGO_DIR, PUBLIC_SLIDES, type Slide } from "./slides";
 
-/**
- * The deck past the competitive advantage, for readers with data room access:
- * unit economics, traction, the pipeline, project finance, the team, the
- * raise, the close and the sources. Server-only, so the public deck's
- * bundle never carries it; see `deckSlides` in ./access.
- */
+/** Confidential slides stay server-only until deck entry. */
 
 const quarterRevenue = ({ revenue }: (typeof REVENUE_RAMP.quarters)[number]) =>
   revenue.inference + revenue.merchant + revenue.offtake;

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { DECK_REPORT_PATH } from "@/features/analytics/deckReport";
 import { Suspense, type ReactElement } from "react";
 import { BarList, Panel } from "@/features/analytics/BarList";
 import { METRIC_DEFINITIONS, type MetricId } from "@/features/analytics/definitions";
@@ -66,6 +68,8 @@ async function Overview({ searchParams }: { searchParams: Promise<SearchParams> 
   const metric = chosen.metric === "visitors" ? undefined : chosen.metric;
   const keep = { metric };
 
+  const deckLink = <Link href={DECK_REPORT_PATH} prefetch={false} className={a.panelMore}>Investor deck engagement</Link>;
+
   let data;
   try {
     const [kpis, series, pages, channels, referrers, countries, devices, goals] = await Promise.all([
@@ -84,6 +88,7 @@ async function Overview({ searchParams }: { searchParams: Promise<SearchParams> 
     return (
       <>
         <Toolbar path={ANALYTICS_PATH} filters={filters} keep={keep} />
+        {deckLink}
         <Empty>The analytics couldn&apos;t be loaded right now. Please try again shortly.</Empty>
       </>
     );
@@ -97,6 +102,7 @@ async function Overview({ searchParams }: { searchParams: Promise<SearchParams> 
   return (
     <>
       <Toolbar path={ANALYTICS_PATH} filters={filters} keep={keep} />
+      {deckLink}
       <KpiStrip
         items={[
           ...CHART_METRICS.slice(0, 3).map((option) => ({
