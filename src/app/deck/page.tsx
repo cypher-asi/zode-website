@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { deckSlides } from "@/features/deck/access";
-import { Deck, DeckGround } from "@/features/deck/Deck";
+import { isDeckPrint } from "@/features/deck/access";
+import { Deck } from "@/features/deck/Deck";
+import { DeckGate } from "@/features/deck/DeckGate";
+import { deckSession } from "@/features/deck/viewer";
+import { FULL_SLIDES as slides } from "@/features/deck/slides.full";
 import { getPolicyMap } from "@/features/deck/policy";
 
 const DESCRIPTION =
@@ -23,14 +26,11 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
  * The investor deck, a resource linked from the footer and header menus.
  * Lives outside the `(site)` group, like /compute-model, so the slides fill
  * the viewport without the landscape footer. `?slide=N` (1-based) opens it on
- * a given slide, so shared links land where they were copied. Past project
- * finance it's for readers with data room access: members signed in, or
- * visitors from a room's share link, which opens it with `?room=<token>`.
- * Both are only known per request, so the deck's ground paints first.
+ * a given slide, so shared links land where they were copied.
  */
 export default function DeckPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<DeckGround />}>
+    <Suspense fallback={null}>
       <DeckAtSlide searchParams={searchParams} />
     </Suspense>
   );
@@ -40,17 +40,18 @@ export default function DeckPage({ searchParams }: { searchParams: SearchParams 
 async function DeckAtSlide({ searchParams }: { searchParams: SearchParams }) {
   const { slide, room: roomParam } = await searchParams;
   const room = typeof roomParam === "string" ? roomParam : undefined;
-  const [slides, policy] = await Promise.all([
-    deckSlides(room),
-    getPolicyMap().catch((error: unknown) => {
-      console.error("[deck] policy tracker unavailable", error);
-      return null;
-    }),
-  ]);
+  const print = await isDeckPrint();
+  const session = print ? null : await deckSession();
+  if (!print && !session) return <DeckGate />;
+
+  const policy = await getPolicyMap().catch((error: unknown) => {
+    console.error("[deck] policy tracker unavailable", error);
+    return null;
+  });
   const requested = typeof slide === "string" ? Number.parseInt(slide, 10) : 1;
   const initial = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), slides.length) - 1 : 0;
 
   const pdfHref = room ? `/deck/pdf?${new URLSearchParams({ room })}` : "/deck/pdf";
 
-  return <Deck slides={slides} initialSlide={initial} policy={policy} pdfHref={pdfHref} />;
+  return <Deck session={session} slides={slides} initialSlide={initial} policy={policy} pdfHref={pdfHref} />;
 }
