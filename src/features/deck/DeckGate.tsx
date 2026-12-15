@@ -34,14 +34,13 @@ export function DeckGate() {
   }
 
   return (
-    <main className={styles.gate}>
+    <main className={styles.gate} data-surface="dark">
       <section aria-labelledby="deck-title" className={styles.card}>
         <p className={styles.brand}>ZODE</p>
         <h1 id="deck-title">Investor deck</h1>
-        <p id="deck-disclosure">Enter your email to view the presentation and download the PDF. ZODE records your visits, the slides you view and your active viewing time under this email for its team to review.</p>
         <form method="post" action="/deck/enter" onSubmit={submit}>
-          <label htmlFor="deck-email">Email address</label>
-          <input id="deck-email" name="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required maxLength={254} aria-describedby="deck-disclosure" />
+          <label htmlFor="deck-email">Enter your email</label>
+          <input id="deck-email" name="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" autoFocus required maxLength={254} />
           <button disabled={pending}>{pending ? "Opening…" : "Open investor deck"}</button>
           <p role="alert" className={styles.error}>{error}</p>
         </form>
