@@ -1,0 +1,25 @@
+.gate {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: #101914;
+  color: #f3f5ed;
+}
+.card {
+  width: min(100%, 30rem);
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 1px solid #526157;
+  background: #19251d;
+  border-radius: .75rem;
+  line-height: 1.5;
+}
+.brand { letter-spacing: .18em; color: #c6ef9a; font-weight: 700; }
+.card h1 { margin: 1rem 0 .5rem; font-size: 2.25rem; line-height: 1.1; }
+.card form { display: grid; gap: .6rem; margin-top: 1.5rem; }
+.card input, .card button { min-height: 2.8rem; border-radius: .3rem; padding: .65rem .85rem; font: inherit; }
+.card input { min-width: 0; background: #fff; color: #142018; border: 1px solid #617066; }
+.card button { margin-top: .4rem; background: #c6ef9a; color: #142018; border: none; font-weight: 700; cursor: pointer; }
+.card button:disabled { cursor: wait; }
+.card :focus-visible { outline: 3px solid #f5cd78; outline-offset: 3px; }
+.error { color: #ffc4ba; margin: 0; }
