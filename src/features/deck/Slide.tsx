@@ -2327,49 +2327,6 @@ function LockIcon(): ReactElement {
   );
 }
 
-/**
- * Ends the public deck, laid out as the close: the sections behind it, each
- * under a lock, then a request for data room access, or a way in for those
- * who have it.
- */
-function Gate({ slide }: { slide: Of<"gate"> }): ReactElement {
-  const after = 3 + slide.locked.length * 0.25;
-  return (
-    <div className={styles.close}>
-      <h2
-        {...rise(1)}
-        className={`${styles.rise} ${styles.display} ${styles.closeTitle}`}
-      >
-        {slide.title}
-      </h2>
-      <p {...rise(2)} className={`${styles.rise} ${styles.coverLede}`}>
-        {slide.lede}
-      </p>
-      {slide.locked.length ? (
-        <ol className={styles.locked} aria-label="In the data room">
-          {slide.locked.map((section, i) => (
-            <li
-              key={section}
-              {...rise(2.5 + i * 0.25)}
-              className={`${styles.rise} ${styles.lockedPage}`}
-            >
-              <LockIcon />
-              {section}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      <div {...rise(after)} className={`${styles.rise} ${styles.actions}`}>
-        <Link className={styles.primary} href="/invest" scroll={false}>
-          Request VDR access
-        </Link>
-        <Link className={styles.secondary} href={slide.loginHref} scroll={false}>
-          Have access? Log in
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 type SourceGroup = "Demand and supply" | "Policy" | "Cost and valuation";
 
@@ -2538,17 +2495,15 @@ function Body({
       return <Team slide={slide} />;
     case "close":
       return <Close slide={slide} />;
-    case "gate":
-      return <Gate slide={slide} />;
     case "sources":
       return <Sources slide={slide} />;
   }
 }
 
 /** Slides that lay out their own title, without the head band. */
-const NO_HEAD = new Set<Slide["kind"]>(["cover", "close", "gate"]);
-/** And the close and gate run full bleed with the rails alone; the cover keeps its foot band for the company line. */
-const NO_FOOT = new Set<Slide["kind"]>(["close", "gate"]);
+const NO_HEAD = new Set<Slide["kind"]>(["cover", "close"]);
+/** And the close run full bleed with the rails alone; the cover keeps its foot band for the company line. */
+const NO_FOOT = new Set<Slide["kind"]>(["close"]);
 
 export const hasHead = (slide: Slide): boolean => !NO_HEAD.has(slide.kind);
 
@@ -2667,7 +2622,7 @@ function useFit(on: boolean) {
  * settled instead, its entrances at their end and nothing looping, as a
  * thumbnail. `playing` runs its looping drawings, by default while it's
  * active and not still. `near` loads its images ahead, for the open slide
- * and its neighbours. `branded` gives every slide, the close and gate too,
+ * and its neighbours. `branded` gives every slide, the close too,
  * the same foot for print: the section name, the page number and the
  * wordmark, as the site header isn't on the page. `compact` makes it a phone page:
  * one column at the site's mobile type sizes, laid out `PHONE_W` wide and
@@ -2675,7 +2630,7 @@ function useFit(on: boolean) {
  * for the states slide.
  * `numbered` sets the page number in its foot; a slide off the sequence (the
  * demand slide's details) goes without. `confidential` tags its foot, left of
- * the page number, for the slides behind the data room gate. Memoized, so
+ * the page number, for the slides marked confidential. Memoized, so
  * turning a slide redraws only the slides whose state changed.
  */
 export const SlideView = memo(function SlideView({
