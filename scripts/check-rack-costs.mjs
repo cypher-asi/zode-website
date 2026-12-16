@@ -274,7 +274,7 @@ const systems = itemsOf(SUPERMICRO, 64);
 assert.deepEqual(systems.map(i => i.quantity), [64, 64, 128, 2048, 128, 512, 128, 640, 64]);
 assert.equal(systems[0].unitUsd * systems[0].quantity, 41760000);
 assert.ok(systems.slice(1).every(i => i.unitUsd === null));
-assert.match(priceBasis({slotId:'gpu_node', unitUsd:652500}, systems[0], SUPERMICRO), /budget/);
+assert.equal(priceBasis({slotId:'gpu_node', unitUsd:652500}, systems[0], SUPERMICRO), "Unit price");
 assert.equal(SUPERMICRO.quoted_total_usd, null);
 const dlcItems = systems.map(i => ({ ...i, quote_id: SUPERMICRO.seed_key, part_number: i.partNumber }));
 const dlcRows = linesOf(dlcItems).map((l, i) => ({ ...l, id: `dlc-${i}`, phase_id: phase.id }));

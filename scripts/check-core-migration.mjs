@@ -148,4 +148,24 @@ assert.equal(filled.report.bom_total_usd, corrected.report.bom_total_usd);
 assert.equal(Number(filled.lines.find(l => l.description === 'Manual CPU allocation').quantity), 8);
 await applyCoreOffer(sql);
 assert.deepEqual(await snapshot(), filled);
+
+// The backup serializes source records and copied line notes as stored.
+const caveat = /user budget|planning budget|not a (vendor )?quote|availability and pricing/i;
+assert.doesNotMatch(JSON.stringify(offer), caveat);
+const activeSystem = filled.lines.find(l => !l.superseded_at && l.slot_id === 'gpu_node');
+const oldNotes = `User budget, not a quote. Dual Intel Xeon 6700-series sockets; confirm CPU SKUs and population of 32 DIMM slots, eight E1.S bays and two M.2 slots. Cold plates on CPUs, GPUs and NVSwitches.`;
+await sql`update deployment_quotes set reference = 'SYS-422GS-NB3RT-LCC · planning budget',
+  notes = ${`User budget only, not a vendor quote. Complete rack and onsite service required. Confirm configuration, availability and pricing. ${activeSystem.url}`}
+  where id = ${dlc.id}`;
+await sql`update deployment_quote_items set notes = ${oldNotes} where id = ${activeSystem.quote_item_id}`;
+await sql`update deployment_bom_lines set notes = ${oldNotes} where id = ${activeSystem.id}`;
+await sql`update deployment_bom_lines set notes = 'Keep custom delivery instructions' where description = 'Manual CPU allocation'`;
+await applyCoreOffer(sql);
+const direct = await snapshot();
+assert.doesNotMatch(JSON.stringify(direct), caveat);
+assert.equal(direct.lines.find(l => l.description === 'Manual CPU allocation').notes, 'Keep custom delivery instructions');
+assert.match(direct.lines.find(l => l.id === activeSystem.id).notes, /NVSwitches/);
+assert.deepEqual(direct.report, filled.report);
+await applyCoreOffer(sql);
+assert.deepEqual(await snapshot(), direct);
 await db.close();
