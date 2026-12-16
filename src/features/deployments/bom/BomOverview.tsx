@@ -270,14 +270,19 @@ function PhaseBom({
       {supermicro && (
         <p className={styles.warn}>
           <a href={coreDlc.url}>{coreDlc.label}</a>: {supermicro.quantity} systems.
-          {supermicro.unitUsd === null && " Totals exclude unpriced servers."} Eight 4U nodes, a 4U CDU and six 2U PDUs fill 48U with no clearance. {coreDlc.warning}
+          {supermicro.unitUsd === null && " Totals exclude unpriced servers."} Eight 4U nodes, a 4U CDU and six 2U PDUs fill 48U with no clearance. {coreDlc.warning}{" "}
+          At 208 V, each PSU is rated at 6 kW (12 kW per redundant pair). The BOM assumes ten power cords per node,
+          but the system has four supplies. Have an electrical reviewer confirm the cord count and feed connections.
         </p>
       )}
       {cluster?.config.layout === "core" && nodes === 64 && (
         <details>
           <summary>CORE quote assumptions</summary>
           {supermicro ? (
-            <p>The $652,500 per system is a user budget, not a vendor quote. The 32 DIMM slots, eight E1.S bays and two M.2 slots are capacities, not installed parts.</p>
+            <p>The user confirmed that the $652,500 server budget includes CPUs, DIMMs, mirrored boot drives,
+              local NVMe drives, front-end DPUs, power cords and assembly with liquid-cooling integration.
+              This is not a vendor quote. Supermicro lists two CPU sockets, 32 DIMM slots, eight E1.S bays and
+              two M.2 slots; these capacities do not confirm installed SKUs or supplied cords.</p>
           ) : <p>Coverage counts allocations, not confirmed prices. Pegatron 260903/1227 scales from 384 nodes
             and 48 racks. Its six NVMe drives per node and four PDUs per rack have no standalone rates.
             The rack package is excluded. Request separate pricing for gaps.</p>}
