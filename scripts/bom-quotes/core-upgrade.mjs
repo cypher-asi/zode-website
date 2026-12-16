@@ -172,35 +172,46 @@ export async function applyCoreOffer(sql) {
     where d.id = ${CORE_ID} and d.nodes = 64 and d.platform = 'b300'
       and p.nodes = 64 and p.platform = 'b300' and p.cluster_copies = 1
       and not exists (select 1 from deployment_phases other where other.deployment_id = d.id and other.id <> p.id)
+  ), legacy as (
+    select q.id from deployment_quotes q join target t on t.id = q.deployment_id
+    where q.seed_key = 'core:supermicro-822gs-nb3rt'
   ), offer as (
     insert into deployment_quotes(deployment_id, vendor, reference, notes, seed_key, quoted_total_usd, position)
     select id, ${SUPERMICRO.vendor}, ${SUPERMICRO.reference}, ${SUPERMICRO.notes}, ${SUPERMICRO.seed_key}, ${SUPERMICRO.quoted_total_usd},
       (select coalesce(max(position), -1)+1 from deployment_quotes where deployment_id = target.id)
     from target on conflict (seed_key) do nothing returning id, deployment_id
+  ), claimed as (
+    select t.*, l.id legacy_id from target t
+    join offer o on o.deployment_id = t.id left join legacy l on true
+  ), historical as (
+    update deployment_quotes q set reference = concat('Superseded: ', q.reference),
+      notes = concat_ws(' ', 'Historical air-cooled budget; superseded by the liquid-cooled planning budget.', q.notes)
+    from claimed c where q.id = c.legacy_id
   ), terms as (
     update deployments d set price_gpu_hr = 5, deposit_pct = 30,
       deposit_usd = 512 * 5 * ${HOURS_PER_MONTH}::numeric * t.months * 0.30
-    from target t join offer o on o.deployment_id = t.id where d.id = t.id returning d.id
+    from claimed t where d.id = t.id and t.legacy_id is null returning d.id
   ), scheduled as (
     update deployment_phases p set rfs_on = date '2027-02-01', price_gpu_hr = 5, deposit_pct = 30
-    from terms where p.deployment_id = terms.id returning p.id, p.deployment_id
+    from claimed c join terms on terms.id = c.id where p.id = c.phase_id
   ), archived as (
     update deployment_bom_lines l set superseded_at = now()
-    from scheduled p, deployment_quote_items i join deployment_quotes q on q.id = i.quote_id
-    where l.phase_id = p.id and l.deployment_id = p.deployment_id and q.deployment_id = p.deployment_id
-      and l.superseded_at is null and l.quote_item_id = i.id and q.vendor = 'Pegatron'
-      and i.section = 'AI Server (L6 or L7 Barebone)'
+    from claimed c, deployment_quote_items i join deployment_quotes q on q.id = i.quote_id
+    where l.phase_id = c.phase_id and l.deployment_id = c.id and q.deployment_id = c.id
+      and l.superseded_at is null and l.quote_item_id = i.id
+      and (q.id = c.legacy_id or (c.legacy_id is null and q.vendor = 'Pegatron'
+        and i.section = 'AI Server (L6 or L7 Barebone)'))
   ), source as (
     select * from jsonb_to_recordset(${JSON.stringify(items)}::jsonb) as s(
       id uuid, position int, section text, part_number text, manufacturer text,
-      description text, quantity numeric, unit_usd numeric, notes text, slot_id text)
+      description text, quantity numeric, unit_usd numeric, notes text, url text, slot_id text)
   ), added as (
-    insert into deployment_quote_items(id, quote_id, position, section, part_number, manufacturer, description, quantity, unit_usd, notes)
-    select s.id, o.id, s.position, s.section, s.part_number, s.manufacturer, s.description, s.quantity, s.unit_usd, s.notes
+    insert into deployment_quote_items(id, quote_id, position, section, part_number, manufacturer, description, quantity, unit_usd, notes, url)
+    select s.id, o.id, s.position, s.section, s.part_number, s.manufacturer, s.description, s.quantity, s.unit_usd, s.notes, s.url
     from source s cross join offer o returning id
   ) insert into deployment_bom_lines(deployment_id, phase_id, position, slot_id, quote_item_id,
-      part_number, manufacturer, description, quantity, unit_usd, notes)
-    select p.deployment_id, p.id, s.position, s.slot_id, s.id, s.part_number, s.manufacturer,
-      s.description, s.quantity, s.unit_usd, s.notes
-    from source s join added a on a.id = s.id cross join scheduled p`;
+      part_number, manufacturer, description, quantity, unit_usd, notes, url)
+    select c.id, c.phase_id, s.position, s.slot_id, s.id, s.part_number, s.manufacturer,
+      s.description, s.quantity, s.unit_usd, s.notes, s.url
+    from source s join added a on a.id = s.id cross join claimed c`;
 }

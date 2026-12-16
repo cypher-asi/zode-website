@@ -1,3 +1,4 @@
+import { coreDlc } from "./coreDlc";
 import { isCoreLayout } from "./core";
 import { coreCompute, coreExpansion, coreOob, coreNetwork, coreFit, networkTargetKw } from "./coreRacks";
 import {
@@ -431,7 +432,7 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
   const network = core ? [coreNetwork(0), coreNetwork(1)] : networkRacks(config, shape, computeCount, counts);
   const storageSwitches = storageSwitchesFor(config.nodes + nas * 4 + counts.mgmt);
   if (fullCore) network.push(coreExpansion(counts, storageSwitches));
-  const { racks, rows } = layout(config, core ? compute.map(coreCompute) : compute, network);
+  const { racks, rows } = layout(config, core ? compute.map(rack => coreCompute(rack, fullCore)) : compute, network);
   const pdu = options.pdu ?? DEFAULT_PDU;
   const dualFeed = core || (options.dualFeed ?? true);
   for (const rack of racks) {
@@ -489,7 +490,7 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
   });
   const speed = `${platform.railGbps}G`;
   const allParts: PartsRow[] = [
-    row("gpu", platform.label, `${gpus.toLocaleString("en-US")} GPUs`),
+    row("gpu", fullCore ? coreDlc.label : platform.label, `${gpus.toLocaleString("en-US")} GPUs`),
     row("leaf", fabric.compute.model, `${fabric.label}, ${speed}`),
     row("spine", fabric.compute.model, `${fabric.label}, ${speed}`),
     row("storageSwitch", core ? "SN5610" : SUPPORT.storageSwitch.model, "400G"),
