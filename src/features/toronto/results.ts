@@ -8,8 +8,8 @@ export interface Selection {
 export const labels: Record<Metric, string> = {
   price: "$/GPU-hour",
   gross: "Gross revenue",
-  rent: "Rent",
-  power: "Power",
+  rent: "DC capacity rent",
+  power: "Demand & electricity",
   support: "Insurance & support",
   software: "Software & security",
   contingency: "Contingency",

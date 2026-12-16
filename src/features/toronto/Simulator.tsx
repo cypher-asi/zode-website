@@ -14,7 +14,7 @@ export function Simulator({ initial }: Props) {
   const [scenario, setScenario] = useState(initial);
   const [index, select] = useState(0);
   const picker = useRef<HTMLSelectElement>(null);
-  const { rows, upfront, loan, revenue, profit, value, roi } = project(scenario);
+  const { rows, equipment, upfront, loan, revenue, profit, value, roi } = project(scenario);
   const current = rows[index];
   const last = rows[rows.length - 1];
   const high = Math.max(0, ...rows.map((r) => r.cash));
@@ -47,9 +47,9 @@ export function Simulator({ initial }: Props) {
       <div className={styles.layout}>
         <Assumptions scenario={scenario} update={update} />
         <div className={styles.results}>
-          <h2>{scenario.modelYears}-year results</h2>
+          <h2>{scenario.modelYears}-year results · {scenario.nodes} nodes</h2>
           <p className={styles.funding}>
-            Equipment {money.format(scenario.equipment)} − advance {money.format(upfront)} · Loan {money.format(loan)}
+            Equipment {money.format(equipment)} − advance {money.format(upfront)} · Loan {money.format(loan)}
             {last.balance > 0 && ` · Remaining debt ${money.format(last.balance)}`}
           </p>
           <div className={styles.stats} aria-live="polite">
