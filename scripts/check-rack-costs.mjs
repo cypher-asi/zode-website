@@ -271,7 +271,7 @@ for (const [slot, expected] of [['gpu_node', /Extrapolated/], ['storage_node', /
 }
 const { SUPERMICRO } = await import('./bom-quotes/supermicro.mjs');
 const systems = itemsOf(SUPERMICRO, 64);
-assert.deepEqual(systems.map(i => i.quantity), [64, 64]);
+assert.deepEqual(systems.map(i => i.quantity), [64, 64, 128, 2048, 128, 512, 128, 640, 64]);
 assert.equal(systems[0].unitUsd * systems[0].quantity, 41760000);
 assert.ok(systems.slice(1).every(i => i.unitUsd === null));
 assert.match(priceBasis({slotId:'gpu_node', unitUsd:652500}, systems[0], SUPERMICRO), /budget/);
@@ -292,4 +292,19 @@ for (const rack of compute) {
   assert.equal(rack.equipmentU, 48);
   assert.deepEqual(rack.placements.filter(p => p.model.includes(dlc.compute_model)).map(p => [p.uStart, p.uSize]),
     Array.from({ length: 8 }, (_, i) => [5 + i * 4, 4]));
+}
+
+// The UI uses allocated quantities, not separate unit prices, for coverage.
+const includedRows = dlcRows.slice(2);
+assert.deepEqual(includedRows.map(l => l.slot_id), [
+  'node_cpu', 'node_memory', 'node_boot_drive', 'node_nvme', 'node_frontend_nic', 'node_power_cord', 'node_integration',
+]);
+const serverCoverage = phaseCoverage(s64, plan64.config, dlcRows.map(l => ({ ...l, slotId: l.slot_id, unitUsd: l.unit_usd })));
+for (const line of includedRows) {
+  const slot = serverCoverage.slots.find(row => row.slot.id === line.slot_id);
+  assert.equal(slot.status, 'covered', line.slot_id);
+  assert.equal(slot.required, line.quantity);
+  assert.ok(dlcReport.active_bom_line_ids.includes(line.id));
+  const item = dlcItems.find(i => i.id === line.quote_item_id);
+  assert.equal(priceBasis({ slotId: line.slot_id, unitUsd: line.unit_usd }, item, SUPERMICRO), 'Included in server');
 }

@@ -95,7 +95,7 @@ assert.match(termsAcross(input).price, /\$5\.00/);
 assert.match(termsAcross(input).deposit, /30%/);
 assert.equal(offer.report.bom_total_usd, 47623094.77); // manual storage allocation retained
 assert.equal(offer.report.rack_cabinets[0].compute_unpriced, false);
-assert.equal(offer.items.filter(i => i.quote_id === source.id).length, 2);
+assert.equal(offer.items.filter(i => i.quote_id === source.id).length, 9);
 assert.equal(system.url, 'https://www.supermicro.com/en/products/system/gpu/4u/sys-422gs-nb3rt-lcc');
 assert.equal(offer.report.rack_cabinets[0].compute_budget_usd, 41760000);
 assert.equal(offer.lines.filter(l => !l.superseded_at && l.slot_id === 'gpu_node').length, 1);
@@ -119,4 +119,33 @@ assert.match(corrected.quotes.find(q => q.id === source.id).reference, /supersed
 assert.equal(corrected.lines.filter(l => !l.superseded_at && l.slot_id === 'gpu_node').length, 1);
 await applyCoreOffer(sql);
 assert.deepEqual(await snapshot(), corrected);
+
+const required = { node_cpu: 128, node_memory: 2048, node_boot_drive: 128, node_nvme: 512,
+  node_frontend_nic: 128, node_power_cord: 640, node_integration: 64 };
+function checkComponents(state) {
+  for (const [slot, quantity] of Object.entries(required)) {
+    const rows = state.lines.filter(l => state.report.active_bom_line_ids.includes(l.id) && l.slot_id === slot);
+    assert.equal(rows.reduce((sum, l) => sum + Number(l.quantity), 0), quantity, slot);
+    assert.ok(rows.filter(l => l.quote_item_id).every(l => l.unit_usd === null));
+  }
+}
+checkComponents(offer);
+checkComponents(corrected);
+// Reconstruct the previous two-item DLC source, including a partial manual CPU allocation.
+const dlc = corrected.quotes.find(q => q.seed_key === source.seed_key);
+await sql`delete from deployment_bom_lines where quote_item_id in (
+  select id from deployment_quote_items where quote_id = ${dlc.id} and position >= 2)`;
+await sql`delete from deployment_quote_items where quote_id = ${dlc.id} and position >= 2`;
+await sql`insert into deployment_bom_lines(deployment_id, phase_id, description, slot_id, quantity)
+  values (${CORE_ID}, ${p.id}, 'Manual CPU allocation', 'node_cpu', 8)`;
+await applyCoreOffer(sql);
+const filled = await snapshot();
+checkComponents(filled);
+assert.deepEqual(filled.deployment, corrected.deployment);
+assert.deepEqual(filled.phases, corrected.phases);
+assert.equal(filled.items.filter(i => i.quote_id === dlc.id).length, 9);
+assert.equal(filled.report.bom_total_usd, corrected.report.bom_total_usd);
+assert.equal(Number(filled.lines.find(l => l.description === 'Manual CPU allocation').quantity), 8);
+await applyCoreOffer(sql);
+assert.deepEqual(await snapshot(), filled);
 await db.close();
