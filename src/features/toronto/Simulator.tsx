@@ -106,8 +106,7 @@ export function Simulator({ initial }: Props) {
           <Bridge month={current} />
         </div>
       </div>
-      <h2>Monthly schedule</h2>
-      <Schedule rows={rows} index={index} select={inspect} />
+      <Schedule rows={rows} index={index} select={select} inspect={inspect} />
       <details className={styles.notes}>
         <summary>Model assumptions</summary>
         <p>
@@ -129,8 +128,9 @@ export function Simulator({ initial }: Props) {
           cost from profit, not principal again. ROI covers the entire model, not an annual rate.
         </p>
         <p>
-          Model totals sum unrounded flows and show first opening and final
-          closing balances. Displayed cents may differ by rounding. Excludes depreciation, taxes, corporate
+          Schedule totals sum unrounded flows for modeled months in the selected calendar year.
+          Opening debt uses the first month; closing debt and cumulative cash use the last.
+          GPU prices are not summed. Displayed cents may differ by rounding. Excludes depreciation, taxes, corporate
           overhead, fees and resale. Edits are not saved.
         </p>
       </details>

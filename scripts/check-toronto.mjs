@@ -84,4 +84,13 @@ close(noInterest.loan, defaults.equipment - upfront / 4);
 close(total(noInterest.rows, "interest"), 0);
 close(noInterest.rows[12].advance, 0);
 close(noInterest.value, total(noInterest.rows, "cash"));
+for (const [year, count] of [[2027, 9], [2028, 12], [2032, 3]]) {
+  const months = rows.filter((row) => row.month.endsWith(String(year)));
+  assert.equal(months.length, count);
+  close(total(months, "gross"), 1868800 * count);
+  close(total(months, "opening"), months[0].opening);
+  close(total(months, "balance"), months.at(-1).balance);
+  close(total(months, "cumulative"), months.at(-1).cumulative);
+  close(total(months, "cash"), months.at(-1).cumulative - months[0].cumulative + months[0].cash);
+}
 console.log("Toronto cash flow checks passed");

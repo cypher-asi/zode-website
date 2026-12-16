@@ -1,8 +1,9 @@
+import { useEffect, useRef } from "react";
 import { labels, money, type Selection } from "./results";
 import { total, type Metric } from "./model";
 import styles from "./sim.module.css";
 
-const columns: Metric[] = [
+const metrics: Metric[] = [
   "cash",
   "cumulative",
   "price",
@@ -19,46 +20,69 @@ const columns: Metric[] = [
   "payment",
   "balance",
 ];
-export function Schedule({ rows, index, select }: Selection) {
+
+interface Props extends Selection {
+  inspect: (index: number) => void;
+}
+
+export function Schedule({ rows, index, select, inspect }: Props) {
+  const scroll = useRef<HTMLDivElement>(null);
+  const years = rows.map((row) => row.month.slice(-4));
+  const year = years[index];
+  const start = years.indexOf(year);
+  const months = rows.slice(start, years.lastIndexOf(year) + 1);
+
+  // Reveal external selections without scrolling the page away from the chart.
+  useEffect(() => {
+    const container = scroll.current;
+    const cell = container?.querySelector('thead [aria-current="true"]');
+    const label = container?.querySelector("thead th");
+    if (!container || !cell || !label) return;
+    const { left, right } = cell.getBoundingClientRect();
+    const min = label.getBoundingClientRect().right;
+    const max = container.getBoundingClientRect().left + container.clientWidth;
+    if (left < min) container.scrollLeft += left - min;
+    else if (right > max) container.scrollLeft += right - max;
+  }, [index]);
+
   return (
-    <div className={styles.scroll}>
-      <table aria-label="Monthly schedule">
-        <thead>
-          <tr>
-            <th>Month</th>
-            {columns.map((key) => (
-              <th key={key}>{labels[key]}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={row.month} aria-current={i === index} onClick={() => select(i)}>
-              <th scope="row">
-                <button
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    select(i);
-                  }}
-                >
-                  {row.month}
-                </button>
-              </th>
-              {columns.map((key) => (
-                <td key={key}>{money.format(row[key])}</td>
+    <>
+      <header>
+        <h2>Monthly schedule</h2>
+        <select
+          aria-label="Schedule year"
+          value={year}
+          onChange={(event) => select(years.indexOf(event.target.value))}
+        >
+          {Array.from(new Set(years), (option) => <option key={option}>{option}</option>)}
+        </select>
+      </header>
+      <div className={styles.scroll} ref={scroll}>
+        <table aria-label={`Monthly schedule for ${year}`}>
+          <thead>
+            <tr>
+              <th scope="col">Line item</th>
+              {months.map((row, i) => (
+                <th key={row.month} scope="col" aria-current={start + i === index}>
+                  <button onClick={() => inspect(start + i)}>{row.month}</button>
+                </th>
               ))}
+              <th scope="col">Total</th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th>Model</th>
-            {columns.map((key) => (
-              <td key={key}>{key === "price" ? "–" : money.format(total(rows, key))}</td>
+          </thead>
+          <tbody>
+            {metrics.map((key) => (
+              <tr key={key}>
+                <th scope="row">{labels[key]}</th>
+                {months.map((row, i) => (
+                  <td key={row.month} data-selected={start + i === index}>{money.format(row[key])}</td>
+                ))}
+                <td>{key === "price" ? "–" : money.format(total(months, key))}</td>
+              </tr>
             ))}
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
