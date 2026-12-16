@@ -244,6 +244,7 @@ function PhaseBom({
   const overrides = overrideLabels(phase.configOverrides, plan.config);
   const title = `${phaseLabel(phase, index)} · ${formatCount(phase.nodes)} ${platformLabel(phase.platform)} nodes`;
   const nodes = sizing.nodes;
+  const supermicro = lines.find((line) => line.partNumber === "SYS-822GS-NB3RT" && line.slotId === "gpu_node");
   const needed = coverage.slots.filter((row) => !row.slot.optional && row.required > 0);
   const covered = needed.filter((row) => row.status === "covered" || row.status === "over").length;
 
@@ -265,12 +266,22 @@ function PhaseBom({
         ) : null}
       </div>
       {plan.model?.networkFit && <p className={plan.model.networkFit.shortfallU ? styles.warn : undefined}>{plan.model.networkFit.summary}</p>}
+      {supermicro && (
+        <p className={styles.warn}>
+          Supermicro SYS-822GS-NB3RT: {supermicro.quantity} systems, 8U air-cooled.
+          {supermicro.unitUsd === null && " Totals exclude unpriced servers."} Eight per 48U rack will not fit.
+          Revalidate the legacy rack layout, power and separate cooling costs before ordering.
+        </p>
+      )}
       {cluster?.config.layout === "core" && nodes === 64 && (
         <details>
           <summary>CORE quote assumptions</summary>
-          <p>Coverage counts allocations, not confirmed prices. Pegatron 260903/1227 scales from 384 nodes
+          {supermicro ? (
+            <p>The undated sheet lists 16 populated DIMMs, eight E1.S drives, two M.2 drives and one BlueField-3 per
+              server. Coverage compares these quantities with the original design, not confirmed stock.</p>
+          ) : <p>Coverage counts allocations, not confirmed prices. Pegatron 260903/1227 scales from 384 nodes
             and 48 racks. Its six NVMe drives per node and four PDUs per rack have no standalone rates.
-            The rack package is excluded. Request separate pricing for gaps.</p>
+            The rack package is excluded. Request separate pricing for gaps.</p>}
           <p>Computacenter v1.2 confirms detail rates, not availability. The $75,000 package for six cabinets,
             12 PDUs and a console cannot be split. Ethernet cords have no detail rate. Front-end and WAN
             optics need port and cable schedules; one lot does not mean one device.</p>

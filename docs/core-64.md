@@ -1,5 +1,13 @@
 # CORE 64: quote coverage and physical fit
 
+CORE now uses 64 Supermicro SYS-822GS-NB3RT servers (512 GPUs). The undated Ready-to-Ship sheet specifies one configuration, not pricing or availability. The default **$47,977,166.20 priced subtotal** includes $41,760,000 for 64 servers at the user-supplied $652,500 rate, plus $5,618,910.20 Computacenter plus eight separately retained $74,782 CDUs ($598,256). Manual allocations can change this. The original eight-per-rack elevations below cannot fit 8U air-cooled servers in 48U. Revalidate cooling, CDU need, power, fabric, cabinets and cabling before ordering.
+
+Per server: two Xeon 6767P CPUs, 16 × 128GB DIMMs, eight 3.84TB E1.S drives, two 1.92TB M.2 drives and one BlueField-3. The eight-drive requirement is covered. Do not treat the original design targets as supplied components.
+
+RFS is February 1, 2027 (next February after the December 2026 request; year inferred). At $5.00/GPU-hour, revenue is $2,560/hour or $1,868,800 per 730-hour month. Prepayment is 30% of contract value using the existing term, not a discount on hardware.
+
+## Historical baseline before Supermicro
+
 The default migration fixture has 64 B300 nodes in eight 48U compute racks, plus NET-A, NET-B and NET-C. The **$40,281,358.20** active hardware subtotal is not a turnkey price or the Computacenter quote total. It combines matching Pegatron and Computacenter allocations before manual changes. Retain the AMAX alternative as history, not a second network charge.
 
 ## Decisions

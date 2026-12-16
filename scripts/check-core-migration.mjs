@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { CORE_ID, upgradeCore } from "./bom-quotes/core-upgrade.mjs";
+import { CORE_ID, upgradeCore, applyCoreOffer } from "./bom-quotes/core-upgrade.mjs";
 import { activeReport } from "./bom-quotes/report.mjs";
 
 const { PGlite } = createRequire(import.meta.url)("@electric-sql/pglite");
@@ -29,7 +29,7 @@ await db.exec(`
     union all select deployment_id, id, 'historical', 'storage_node', 8, 999, now() from deployment_phases;
 `);
 async function snapshot() {
-  const [deployment] = await sql`select * from deployments`;
+  const [deployment] = await sql`select * from deployments where id = ${CORE_ID}`;
   const phases = await sql`select * from deployment_phases`;
   const quotes = await sql`select * from deployment_quotes order by id`;
   const items = await sql`select * from deployment_quote_items order by id`;
@@ -64,4 +64,37 @@ assert.deepEqual(expanded.report.rack_cabinets[0].design, first.report.rack_cabi
 assert.equal(expanded.lines.filter(l => l.description === "manual").length, 1);
 await upgradeCore(sql);
 assert.deepEqual(await snapshot(), expanded);
+await db.exec(`
+  alter table deployments add price_gpu_hr numeric default 4, add deposit_pct numeric default 20,
+    add deposit_usd numeric default 123, add term_months int default 60;
+  alter table deployment_phases add price_gpu_hr numeric default 4, add deposit_pct numeric default 20,
+    add term_months int default 36, add rfs_on date default '2026-12-31';
+  insert into deployments(id,name,platform,nodes) values(gen_random_uuid(),'copy','b300',64);
+`);
+await applyCoreOffer(sql);
+const offer = await snapshot();
+const [d] = await sql`select * from deployments where id = ${CORE_ID}`;
+const [p] = offer.phases;
+assert.equal(Number(offer.quotes.find(q => q.vendor === 'Supermicro').quoted_total_usd), 41760000);
+const system = offer.lines.find(l => l.part_number === 'SYS-822GS-NB3RT');
+assert.equal(Number(system.unit_usd) * Number(system.quantity), 41760000);
+assert.equal(Number((await sql`select price_gpu_hr from deployments where name='copy'`)[0].price_gpu_hr), 4);
+assert.equal(new Date(p.rfs_on).toISOString().slice(0,10), '2027-02-01');
+for (const row of [d, p]) assert.deepEqual([Number(row.price_gpu_hr), Number(row.deposit_pct)], [5,30]);
+const { totalsOf, termsAcross } = await import('../src/features/deployments/types.ts');
+const terms = row => ({ ...row, priceGpuHr: Number(row.price_gpu_hr), depositPct: Number(row.deposit_pct), termMonths: row.term_months });
+const input = { ...terms(d), phases: [terms(p)] };
+const totals = totalsOf(input);
+assert.equal(totals.monthlyUsd, 1868800);
+assert.equal(totals.contractUsd, 67276800);
+assert.equal(totals.depositUsd, 20183040);
+assert.equal(Number(d.deposit_usd), totals.depositUsd);
+assert.match(termsAcross(input).price, /\$5\.00/);
+assert.match(termsAcross(input).deposit, /30%/);
+assert.equal(offer.report.bom_total_usd, 47623094.77); // manual storage allocation retained
+assert.equal(offer.report.rack_cabinets[0].compute_unpriced, false);
+assert.equal(offer.lines.filter(l => !l.superseded_at && offer.items.some(i => i.id === l.quote_item_id && i.section.startsWith('8U X14'))).length, 10);
+assert.equal(offer.lines.filter(l => !l.superseded_at && l.slot_id === 'gpu_node').length, 1);
+await applyCoreOffer(sql);
+assert.deepEqual(await snapshot(), offer);
 await db.close();

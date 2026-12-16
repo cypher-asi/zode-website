@@ -269,3 +269,10 @@ for (const [slot, expected] of [['gpu_node', /Extrapolated/], ['storage_node', /
   assert.match(priceBasis({ slotId: slot, unitUsd: l.unit_usd }, item, quote), expected);
   assert.match(priceBasis({ slotId: slot, unitUsd: 123 }, item, quote), /differs/);
 }
+const { SUPERMICRO } = await import('./bom-quotes/supermicro.mjs');
+const systems = itemsOf(SUPERMICRO, 64);
+assert.deepEqual(systems.map(i => i.quantity), [64,64,128,1024,512,128,64,64,64,64]);
+assert.equal(systems[0].unitUsd * systems[0].quantity, 41760000);
+assert.ok(systems.slice(1).every(i => i.unitUsd === null));
+assert.match(priceBasis({slotId:'gpu_node', unitUsd:652500}, systems[0], SUPERMICRO), /User-supplied/);
+assert.equal(Math.round(export64.bom_total_usd * 100) - 64 * 53225300 + SUPERMICRO.quoted_total_usd * 100, 4797716620);
