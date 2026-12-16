@@ -201,17 +201,37 @@ export async function applyCoreOffer(sql) {
       and l.superseded_at is null and l.quote_item_id = i.id
       and (q.id = c.legacy_id or (c.legacy_id is null and q.vendor = 'Pegatron'
         and i.section = 'AI Server (L6 or L7 Barebone)'))
+    returning l.id
+  ), destinations as (
+    select o.id quote_id, o.deployment_id, 0 first_position from offer o
+    union all
+    -- The original DLC seed had only the system and baseboard. Backfill it
+    -- without claiming the offer again or reapplying its commercial terms.
+    select q.id, q.deployment_id, 2 from deployment_quotes q join target t on t.id = q.deployment_id
+    where q.seed_key = ${SUPERMICRO.seed_key}
+      and not exists (select 1 from deployment_quote_items i where i.quote_id = q.id and i.position >= 2)
   ), source as (
     select * from jsonb_to_recordset(${JSON.stringify(items)}::jsonb) as s(
       id uuid, position int, section text, part_number text, manufacturer text,
       description text, quantity numeric, unit_usd numeric, notes text, url text, slot_id text)
   ), added as (
     insert into deployment_quote_items(id, quote_id, position, section, part_number, manufacturer, description, quantity, unit_usd, notes, url)
-    select s.id, o.id, s.position, s.section, s.part_number, s.manufacturer, s.description, s.quantity, s.unit_usd, s.notes, s.url
-    from source s cross join offer o returning id
+    -- Stable item IDs let concurrent backfills compete for the same rows.
+    select md5(d.quote_id::text || ':' || s.slot_id)::uuid, d.quote_id, s.position, s.section,
+      s.part_number, s.manufacturer, s.description, s.quantity, s.unit_usd, s.notes, s.url
+    from destinations d join source s on s.position >= d.first_position
+    on conflict (id) do nothing returning *
+  ), coverage as (
+    -- Sibling CTEs see the pre-update snapshot, including just-archived lines.
+    select l.slot_id, sum(l.quantity) quantity from deployment_bom_lines l
+    join target t on t.phase_id = l.phase_id and t.id = l.deployment_id
+    where l.superseded_at is null and not exists (select 1 from archived a where a.id = l.id)
+    group by l.slot_id
   ) insert into deployment_bom_lines(deployment_id, phase_id, position, slot_id, quote_item_id,
       part_number, manufacturer, description, quantity, unit_usd, notes, url)
-    select c.id, c.phase_id, s.position, s.slot_id, s.id, s.part_number, s.manufacturer,
-      s.description, s.quantity, s.unit_usd, s.notes, s.url
-    from source s join added a on a.id = s.id cross join claimed c`;
+    select t.id, t.phase_id, a.position, s.slot_id, a.id, a.part_number, a.manufacturer,
+      a.description, a.quantity - coalesce(c.quantity, 0), a.unit_usd, a.notes, a.url
+    from added a join source s on s.position = a.position cross join target t
+    left join coverage c on c.slot_id = s.slot_id
+    where a.quantity > coalesce(c.quantity, 0)`;
 }
