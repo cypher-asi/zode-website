@@ -14,7 +14,7 @@ export function Simulator({ initial }: Props) {
   const [scenario, setScenario] = useState(initial);
   const [index, select] = useState(0);
   const picker = useRef<HTMLSelectElement>(null);
-  const rows = project(scenario);
+  const { rows, upfront, loan, revenue, profit, value, roi } = project(scenario);
   const current = rows[index];
   const last = rows[rows.length - 1];
   const high = Math.max(0, ...rows.map((r) => r.cash));
@@ -22,7 +22,7 @@ export function Simulator({ initial }: Props) {
   const span = high - low || 1;
   function update(next: Scenario) {
     setScenario(next);
-    select(Math.min(index, next.term - 1));
+    select(Math.min(index, next.modelYears * 12 - 1));
   }
   function reset() {
     setScenario(initial);
@@ -47,13 +47,20 @@ export function Simulator({ initial }: Props) {
       <div className={styles.layout}>
         <Assumptions scenario={scenario} update={update} />
         <div className={styles.results}>
+          <h2>{scenario.modelYears}-year results</h2>
+          <p className={styles.funding}>
+            Equipment {money.format(scenario.equipment)} − advance {money.format(upfront)} · Loan {money.format(loan)}
+            {last.balance > 0 && ` · Remaining debt ${money.format(last.balance)}`}
+          </p>
           <div className={styles.stats} aria-live="polite">
-            <div>
-              {current.month} net cash<strong>{money.format(current.cash)}</strong>
+            <div>Total revenue<strong>{money.format(revenue)}</strong></div>
+            <div>Net profit before depreciation &amp; tax<strong>{money.format(profit)}</strong></div>
+            <div>Total value generated<strong>{money.format(value)}</strong>Net profit less equipment cost</div>
+            <div>ROI on equipment<strong>{roi === null ? "N/A" : `${(roi * 100).toFixed(2)}%`}</strong>
+              {roi === null ? "No equipment cost" : "Value divided by equipment cost"}
             </div>
-            <div>
-              Term net cash<strong>{money.format(last.cumulative)}</strong>
-            </div>
+            <div>Net cash after debt<strong>{money.format(last.cumulative)}</strong></div>
+            <div>{current.month} net cash<strong>{money.format(current.cash)}</strong></div>
           </div>
           <div className={styles.chart} role="group" aria-label="Monthly net cash">
             <i aria-hidden="true" style={{ bottom: `${(-low * 100) / span}%` }} />
@@ -81,7 +88,7 @@ export function Simulator({ initial }: Props) {
           </p>
           <header>
             <h2>
-              Month {index + 1} of {scenario.term}
+              Month {index + 1} of {rows.length}
             </h2>
             <select
               aria-label="Selected month"
@@ -104,18 +111,25 @@ export function Simulator({ initial }: Props) {
       <details className={styles.notes}>
         <summary>Model assumptions</summary>
         <p>
-          Each node has 8 GPUs billed for 730 hours per month at the selected utilization. Monthly costs and
-          loan size are independent of node count. Rent, power and software rise each January starting in
-          2028. Contingency covers the four base costs before SLA, which is charged on gross revenue.
+          Each node has 8 GPUs billed for 730 hours per month at the selected utilization. The price cut
+          compounds in the first month after the loan term and every 12 months thereafter, even with no debt.
+          Rent, power and software rise each January from 2028. Contingency applies to the four base costs;
+          SLA applies to gross revenue. Net profit is revenue less operating costs and interest.
         </p>
         <p>
-          Upfront transactions are settled before April. The advance offsets collections evenly over the term.
-          Prepaid rent offsets cash costs in 24 equal monthly credits; a shorter term uses only credits within
-          it. Neither changes EBITDA. Principal is equal each month; interest uses opening debt at the annual
-          rate divided by 12.
+          The advance equals the selected percentage of starting monthly revenue times coverage months.
+          It reduces the equipment loan to a minimum of zero. Equal monthly offsets continue through coverage;
+          negative collections represent credits owed to the customer. Rent is funded separately and credited
+          evenly over 24 months. Neither prepayment changes profit.
         </p>
         <p>
-          Cumulative cash starts at zero. Term figures sum unrounded flows and show first opening and final
+          Net cash starts after upfront transactions: collections less operating costs and debt payments,
+          plus rent credits. Principal is equal each month; interest uses opening debt at the annual rate
+          divided by 12. Only months shown count, with no early payoff. Value deducts the full equipment
+          cost from profit, not principal again. ROI covers the entire model, not an annual rate.
+        </p>
+        <p>
+          Model totals sum unrounded flows and show first opening and final
           closing balances. Displayed cents may differ by rounding. Excludes depreciation, taxes, corporate
           overhead, fees and resale. Edits are not saved.
         </p>

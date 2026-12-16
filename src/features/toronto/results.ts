@@ -6,6 +6,7 @@ export interface Selection {
   select: (index: number) => void;
 }
 export const labels: Record<Metric, string> = {
+  price: "$/GPU-hour",
   gross: "Gross revenue",
   rent: "Rent",
   power: "Power",
@@ -16,13 +17,13 @@ export const labels: Record<Metric, string> = {
   opex: "Operating costs",
   ebitda: "EBITDA",
   interest: "Interest",
-  earnings: "After interest",
+  earnings: "Net profit",
   advance: "Advance applied",
   credit: "Rent credit",
   principal: "Principal",
   cash: "Net cash",
   cumulative: "Cumulative cash",
-  collections: "Collections",
+  collections: "Collections / (credit)",
   opening: "Opening debt",
   payment: "Debt payment",
   balance: "Closing debt",
