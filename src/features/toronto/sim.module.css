@@ -222,6 +222,10 @@
   background: var(--color-success-bg);
   color: var(--color-success);
 }
+/* The dark theme highlight is translucent; hide rows scrolling underneath. */
+.scroll thead [aria-current="true"] {
+  background: linear-gradient(var(--color-success-bg), var(--color-success-bg)), var(--color-bg);
+}
 @container (max-width: 480px) {
   .scroll th:first-child:not([scope="rowgroup"]) {
     max-width: 36cqw;
