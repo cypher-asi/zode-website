@@ -2,7 +2,7 @@
 
 CORE models 64 [Supermicro SYS-422GS-NB3RT-LCC systems](https://www.supermicro.com/en/products/system/gpu/4u/sys-422gs-nb3rt-lcc), each with eight HGX B300 GPUs (512 total). The 4U direct liquid-cooled platform supports dual Intel Xeon 6700-series processors. Cold plates cool CPUs, GPUs and NVSwitches. The 32 DIMM slots, eight E1.S bays and two M.2 slots are capacities; installed memory, storage and CPU SKUs are unconfirmed.
 
-The default **$47,977,166.20 priced subtotal** includes a **$41,760,000 compute budget** (64 × $652,500), $5,618,910.20 in Computacenter allocations and eight provisional $74,782 CDUs ($598,256). The compute rate is a user budget, not vendor pricing. Supplier quote total, date and availability are unconfirmed. Manual allocations can change the subtotal.
+The default **$47,977,166.20 priced subtotal** includes a **$41,760,000 compute budget** (64 × $652,500), $5,618,910.20 in Computacenter allocations and eight provisional $74,782 CDUs ($598,256). The user confirmed that the compute budget includes CPUs, DIMMs, mirrored boot drives, local NVMe drives, front-end DPUs, power cords and assembly with liquid-cooling integration. These components add no separate charge. This is budget inclusion, not a vendor quote or confirmation of the populated configuration. Supplier quote total, date and availability are unconfirmed. Manual allocations can change the subtotal.
 
 RFS is February 1, 2027 (next February after the December 2026 request; year inferred). At $5.00/GPU-hour, revenue is $2,560/hour or $1,868,800 per 730-hour month. Prepayment is 30% of contract value using the existing term, not a discount on hardware.
 
@@ -40,7 +40,7 @@ The increase from $38,963,764.38 is **$1,317,593.82**. It comes solely from matc
 
 ## Physical and electrical validation
 
-Each of eight compute racks models a 4U CDU at U01–04, eight 4U nodes at U05–36 and six 2U horizontal PDUs at U37–48, with four more PDUs at the rear. There is no vertical clearance. The 14.3 kW/node planning load exceeds the nominal 13.2 kW available from one redundant pair of 6.6 kW supplies (four supplies, 2+2). PSU ratings do not establish actual draw. Confirm failover, circuits, manifold placement, CDU compatibility and residual air cooling. Supermicro requires a complete rack and onsite service.
+Each of eight compute racks models a 4U CDU at U01–04, eight 4U nodes at U05–36 and six 2U horizontal PDUs at U37–48, with four more PDUs at the rear. There is no vertical clearance. The 14.3 kW/node planning load exceeds the nominal 13.2 kW available from one redundant pair of 6.6 kW supplies (four supplies, 2+2). At 208 V, each PSU is rated at 6 kW, so one pair is rated at 12 kW, not 13.2 kW. PSU ratings do not establish actual draw. The BOM assumes ten cords per node (640 total), but the platform has four supplies. Have an electrical reviewer confirm cord quantities and feed connections rather than inferring them from the PSU count. Confirm failover, circuits, manifold placement, CDU compatibility and residual air cooling. Supermicro requires a complete rack and onsite service.
 
 NET-A/B each retain U01–05 for blanking and U43–48 for patching. NET-C uses U01–04 for UFM, U05–08 for edge, U09–10 for firewalls, U11–14 for OOB, U15 for the console and U16–23 for EBoxes. This leaves U24–48 free. Across the three network racks, 97U of equipment plus 22U protected and 25U free account for all 144U. The model installs 800 TB usable against 256 TB requested, not the entire workbook storage option.
 
