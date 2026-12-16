@@ -1,0 +1,222 @@
+.page {
+  container-type: inline-size;
+  overflow: auto;
+  padding: clamp(12px, 2vw, 28px);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.page :is(header, .axis, .field label, .bridge section div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.page h1 {
+  font-size: var(--text-xl);
+  letter-spacing: -0.03em;
+}
+.page h2 {
+  font-size: var(--text-md);
+}
+.page :is(summary, h1, h2, h3, strong, .subtotal, tfoot) {
+  font-weight: 600;
+}
+.page p,
+.stats {
+  color: var(--color-text-secondary);
+}
+.page :is(button, summary, select, input[type="range"], tbody tr) {
+  cursor: pointer;
+}
+.page :is(button, select, input, summary):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.page :is(header button, select, input[type="number"]) {
+  color: inherit;
+  background: var(--color-bg);
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-inset);
+  font: inherit;
+}
+.layout,
+.bridge,
+.stats {
+  display: grid;
+  gap: 16px;
+}
+.layout {
+  margin: 20px 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.controls,
+.results,
+.bridge section {
+  min-width: 0;
+}
+.controls details,
+.bridge section,
+.stats > div,
+.scroll,
+.notes {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 12px;
+}
+.controls details + details {
+  margin-top: 8px;
+}
+.field {
+  margin-top: 12px;
+}
+.field input[type="number"] {
+  width: 108px;
+  text-align: right;
+  padding: 5px;
+}
+.field input[type="range"] {
+  width: 100%;
+  height: 22px;
+  accent-color: var(--color-ink);
+  appearance: auto;
+}
+.field small {
+  display: none;
+}
+.field:has(:invalid) small {
+  display: block;
+}
+.stats > div {
+  background: var(--color-surface-tint);
+}
+.stats strong {
+  display: block;
+  color: var(--color-text-primary);
+  font-size: clamp(var(--text-md), 2.2cqw, var(--text-xl));
+  overflow-wrap: anywhere;
+  letter-spacing: -0.03em;
+}
+.chart {
+  position: relative;
+  display: flex;
+  height: 140px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+.chart i {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid var(--color-text-secondary);
+}
+.chart [data-negative="true"] span {
+  background: var(--color-danger);
+}
+.chart button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+.chart span {
+  position: absolute;
+  left: 5%;
+  width: 90%;
+  min-height: 2px;
+  background: var(--color-success);
+  border-radius: 2px;
+}
+.chart :is(button:hover, button[aria-pressed="true"]) span {
+  background: var(--color-accent-strong);
+}
+.axis {
+  font-size: var(--text-xs);
+  margin: 6px 0 20px;
+}
+.bridge {
+  margin-top: 12px;
+  gap: 10px;
+}
+.bridge h3 {
+  margin-bottom: 8px;
+}
+.bridge section div {
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.subtotal {
+  border-top: 1px solid var(--color-border);
+}
+.scroll {
+  padding: 0;
+  margin: 12px 0;
+  overflow: auto;
+  max-height: 420px;
+}
+.scroll table {
+  white-space: nowrap;
+  width: 100%;
+  text-align: right;
+  font-size: var(--text-xs);
+  border-spacing: 0;
+  border-collapse: separate;
+}
+.scroll :is(th, td) {
+  padding: 9px 12px;
+  text-align: right;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+.scroll th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+}
+.scroll thead th,
+.scroll tfoot :is(th, td) {
+  position: sticky;
+  z-index: 2;
+  font-weight: 600;
+}
+.scroll thead th {
+  top: 0;
+}
+.scroll tfoot :is(th, td) {
+  bottom: 0;
+}
+.scroll :is(thead, tfoot) th:first-child {
+  z-index: 3;
+}
+.scroll tbody tr:is(:hover, [aria-current="true"]) > * {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+.notes p {
+  margin-top: 10px;
+}
+@container (min-width:480px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width:720px) {
+  .layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+@container (min-width:900px) {
+  .bridge {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bridge section:first-child {
+    grid-row: span 2;
+  }
+  .bridge section:last-child {
+    grid-column: span 2;
+  }
+}

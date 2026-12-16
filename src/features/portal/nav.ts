@@ -29,6 +29,7 @@ export type AppId =
   | "zrm"
   | "leads"
   | "capacity"
+  | "toronto"
   | "factory"
   | "chassis"
   | "posts"
@@ -147,6 +148,15 @@ const LEADS: PortalApp = {
     { href: "/portal/leads", label: "All leads", icon: "leads" },
     ...LEAD_TYPES.map((type): NavLink => ({ href: `/portal/leads/${type.id}`, label: type.label, icon: type.icon })),
   ],
+};
+
+const TORONTO: PortalApp = {
+  id: "toronto",
+  label: "Toronto",
+  icon: "analytics",
+  href: "/portal/toronto",
+  team: true,
+  links: [{ href: "/portal/toronto", label: "Cash flow", icon: "analytics" }],
 };
 
 /** The ZODE team's data center sites, linked into ZRM. */
@@ -295,7 +305,7 @@ export function portalApps({ admin, team }: NavAccess): PortalApp[] {
     ORDERS,
     contracts,
     deployments,
-    ...(team ? [FACTORY, CHASSIS, ZRM, LEADS, CAPACITY, POSTS, ANALYTICS] : []),
+    ...(team ? [FACTORY, CHASSIS, ZRM, LEADS, CAPACITY, TORONTO, POSTS, ANALYTICS] : []),
     ...(admin ? ADMIN_APPS : []),
     settings,
   ];

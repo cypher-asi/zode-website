@@ -1,0 +1,29 @@
+import type { Metric, Month } from "./model";
+export const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+export interface Selection {
+  rows: Month[];
+  index: number;
+  select: (index: number) => void;
+}
+export const labels: Record<Metric, string> = {
+  gross: "Gross revenue",
+  rent: "Rent",
+  power: "Power",
+  support: "Insurance & support",
+  software: "Software & security",
+  contingency: "Contingency",
+  sla: "SLA",
+  opex: "Operating costs",
+  ebitda: "EBITDA",
+  interest: "Interest",
+  earnings: "After interest",
+  advance: "Advance applied",
+  credit: "Rent credit",
+  principal: "Principal",
+  cash: "Net cash",
+  cumulative: "Cumulative cash",
+  collections: "Collections",
+  opening: "Opening debt",
+  payment: "Debt payment",
+  balance: "Closing debt",
+};
