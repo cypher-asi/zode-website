@@ -14,7 +14,7 @@ export function priceBasis(line: BomLine, item?: QuoteItem, quote?: Quote): stri
   const pack = slotId === "fabric_switch_power_cord" && item.partNumber === "930-9BPWA-00NA-000";
   const rate = item.unitUsd === null ? null : item.unitUsd / (pack ? 2 : 1);
   if (rate === null || Math.abs(rate - unitUsd) > 0.000001) return "Rate differs from source";
-  if (quote.vendor === "Supermicro" && item.partNumber === coreDlc.sku) return "User budget · not a vendor quote";
+  if (quote.vendor === "Supermicro" && item.partNumber === coreDlc.sku) return "Unit price";
   if (peg) return "Extrapolated rate · 384-node quote";
   if (quote.vendor === "Computacenter" && quote.reference === "ZODE 64 Node Cluster Options v1.2") {
     return pack ? "Confirmed rate · per cord from pair" : "Confirmed detail rate";
