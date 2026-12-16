@@ -41,6 +41,10 @@
 }
 
 @media (min-width: 1101px) {
+  .frame:has([data-toronto-collapsed]) {
+    --sidebar-width: 56px;
+  }
+
   .frame {
     --sidebar-space: calc(var(--panel-gap) + var(--sidebar-width));
   }

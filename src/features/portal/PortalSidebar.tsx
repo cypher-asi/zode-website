@@ -149,14 +149,24 @@ export function PortalSidebar({
   const view = roomId ? `room:${roomId}` : app.id;
   const [shown, setShown] = useState({ view, inRoom: roomId !== null });
   const [motion, setMotion] = useState<Motion | null>(null);
+  const [torontoOpen, setTorontoOpen] = useState(false);
   if (shown.view !== view) {
+    setTorontoOpen(false);
     const inRoom = roomId !== null;
     setMotion(inRoom === shown.inRoom ? "swap" : inRoom ? "down" : "up");
     setShown({ view, inRoom });
   }
 
+  const collapsed = app.id === "toronto" && !torontoOpen;
+  const toggleLabel = `${collapsed ? "Expand" : "Collapse"} Toronto sidebar`;
+
   return (
-    <aside className={styles.sidebar} aria-label={`${app.label} sidebar`} data-motion={motion ?? undefined}>
+    <aside
+      className={styles.sidebar}
+      aria-label={`${app.label} sidebar`}
+      data-motion={motion ?? undefined}
+      data-toronto-collapsed={collapsed || undefined}
+    >
       <div className={styles.head}>
         <div className={styles.titleGroup}>
           {roomId ? (
@@ -171,6 +181,22 @@ export function PortalSidebar({
             {roomId ? (room?.name ?? "Data room") : app.label}
           </h2>
         </div>
+        {app.id === "toronto" && (
+          <button
+            type="button"
+            className={styles.toggle}
+            title={toggleLabel}
+            aria-label={toggleLabel}
+            aria-expanded={torontoOpen}
+            onClick={() => setTorontoOpen(!torontoOpen)}
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="2" y="3" width="16" height="14" rx="3" />
+              <path d="M7 3v14" />
+              <path d={collapsed ? "m11 7 3 3-3 3" : "m14 7-3 3 3 3"} />
+            </svg>
+          </button>
+        )}
       </div>
 
       <div className={styles.content}>
