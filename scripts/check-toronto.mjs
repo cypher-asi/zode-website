@@ -14,19 +14,30 @@ const { defaults } = await import("../src/features/toronto/defaults.ts");
 hooks.deregister();
 const close = (actual, expected) =>
   assert.ok(Math.abs(actual - expected) < 0.00001, `${actual} != ${expected}`);
-const rows = project(defaults);
-assert.equal(rows.length, 48);
+const { rows, upfront, loan, revenue, profit, value, roi } = project(defaults);
+close(upfront, 26910720);
+close(loan, 19502400);
+close(revenue, 1868800 * 60);
+close(profit, revenue - total(rows, "opex") - total(rows, "interest"));
+close(value, profit - 46413120);
+close(roi, value / 46413120);
+close(total(rows, "cash"), value + defaults.prepaidRent);
+close(rows[35].balance, 0);
+close(rows[36].payment, 0);
+close(rows[47].advance, 560640);
+close(rows[48].advance, 0);
+assert.equal(rows.length, 60);
 assert.equal(rows[0].month, "Apr 2027");
-assert.equal(rows.at(-1).month, "Mar 2031");
+assert.equal(rows.at(-1).month, "Mar 2032");
 for (const [key, value] of Object.entries({
   gross: 1868800,
   opex: 340557.4998,
   ebitda: 1528242.5002,
   interest: 243780,
-  principal: 406300,
-  payment: 650080,
+  principal: loan / 36,
+  payment: loan / 36 + 243780,
   collections: 1308160,
-  cash: 356175.8335333333,
+  cash: 1308160 - 340557.4998 + 927680 / 24 - loan / 36 - 243780,
 }))
   close(rows[0][key], value);
 close(rows[8].rent, 140000);
@@ -37,21 +48,40 @@ close(rows[21].support, 93333.33);
 close(rows[23].credit, 927680 / 24);
 close(rows[24].credit, 0);
 close(total(rows, "credit"), 927680);
-close(total(rows, "principal"), defaults.loan);
-close(total(rows, "interest"), (243780 * 49) / 2);
+close(total(rows, "principal"), loan);
+close(total(rows, "interest"), (243780 * 37) / 2);
 close(total(rows, "balance"), 0);
 close(total(rows, "cash"), total(rows, "cumulative"));
 for (const r of rows) {
   close(r.cash, r.earnings - r.advance + r.credit - r.principal);
   close(r.opening - r.balance, r.principal);
 }
-const short = project({ ...defaults, term: 6, advance: 100, loan: 0 });
-close(short[0].ebitda, rows[0].ebitda);
-close(short[0].collections, 0);
-close(total(short, "credit"), 927680 / 4);
-close(short[0].payment, 0);
-const idle = project({ ...defaults, billed: 0, term: 1 })[0];
-close(idle.sla, 0);
-close(idle.principal, defaults.loan);
-assert.ok(idle.cash < 0);
+const short = project({ ...defaults, modelYears: 1 });
+assert.deepEqual(short.rows, rows.slice(0, 12));
+close(short.loan, loan);
+close(short.value, short.profit - defaults.equipment);
+close(total(short.rows, "balance"), loan * 2 / 3);
+close(total(short.rows, "credit"), 927680 / 2);
+const cut = project({ ...defaults, priceCut: 20 });
+close(cut.loan, loan);
+close(cut.rows[35].price, 5);
+close(cut.rows[36].price, 4);
+close(cut.rows[47].price, 4);
+close(cut.rows[48].price, 3.2);
+close(cut.rows[48].sla, 18688 * 0.64);
+const early = project({ ...defaults, loanYears: 1, priceCut: 100, advance: 100 });
+close(early.loan, 0);
+close(early.rows[0].collections, 0);
+close(early.rows[12].collections, -1868800);
+close(early.rows[12].payment, 0);
+close(early.rows[12].credit, 927680 / 24);
+const idle = project({ ...defaults, billed: 0, equipment: 0 });
+assert.equal(idle.roi, null);
+close(idle.rows[0].sla, 0);
+assert.ok(idle.rows[0].cash < 0);
+const noInterest = project({ ...defaults, rate: 0, prepaidRent: 0, advanceMonths: 12 });
+close(noInterest.loan, defaults.equipment - upfront / 4);
+close(total(noInterest.rows, "interest"), 0);
+close(noInterest.rows[12].advance, 0);
+close(noInterest.value, total(noInterest.rows, "cash"));
 console.log("Toronto cash flow checks passed");

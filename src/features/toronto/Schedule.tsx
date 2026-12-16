@@ -5,9 +5,11 @@ import styles from "./sim.module.css";
 const columns: Metric[] = [
   "cash",
   "cumulative",
+  "price",
   "gross",
   "opex",
   "ebitda",
+  "earnings",
   "advance",
   "collections",
   "credit",
@@ -50,9 +52,9 @@ export function Schedule({ rows, index, select }: Selection) {
         </tbody>
         <tfoot>
           <tr>
-            <th>Term</th>
+            <th>Model</th>
             {columns.map((key) => (
-              <td key={key}>{money.format(total(rows, key))}</td>
+              <td key={key}>{key === "price" ? "–" : money.format(total(rows, key))}</td>
             ))}
           </tr>
         </tfoot>

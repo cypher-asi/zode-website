@@ -4,15 +4,18 @@ import styles from "./sim.module.css";
 
 const groups: Record<string, [keyof Scenario, string, number, number, number?][]> = {
   Contract: [
+    ["modelYears", "Model duration (years)", 10, 1, 1],
     ["price", "$/GPU-hour", 25, 0.01],
     ["billed", "Billed utilization (%)", 100, 0.1],
     ["nodes", "B300 nodes", 512, 1, 1],
-    ["term", "Term (months)", 120, 1, 1],
+    ["advanceMonths", "Advance coverage (months)", 120, 1, 1],
     ["advance", "Customer advance (%)", 100, 0.1],
   ],
   Financing: [
-    ["loan", "Loan ($)", 100000000, 10000],
+    ["equipment", "Equipment cost ($)", 100000000, 1],
+    ["loanYears", "Loan term (years)", 10, 1, 1],
     ["rate", "Annual interest (%)", 50, 0.1],
+    ["priceCut", "Annual GPU price cut after loan (%)", 100, 0.1],
   ],
   "Operating costs": [
     ["rent", "Rent ($/mo)", 500000, 100],
@@ -33,7 +36,7 @@ export function Assumptions({ scenario, update }: Props) {
   return (
     <aside className={styles.controls}>
       {Object.entries(groups).map(([group, fields]) => (
-        <details key={group} open={group === "Contract"}>
+        <details key={group} open={group !== "Operating costs"}>
           <summary>{group}</summary>
           {fields.map(([key, label, max, step, min = 0]) => (
             <Field

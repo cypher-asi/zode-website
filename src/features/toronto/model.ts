@@ -2,9 +2,12 @@ export interface Scenario {
   nodes: number;
   price: number;
   billed: number;
-  term: number;
+  advanceMonths: number;
   advance: number;
-  loan: number;
+  equipment: number;
+  loanYears: number;
+  modelYears: number;
+  priceCut: number;
   rate: number;
   rent: number;
   power: number;
@@ -20,13 +23,20 @@ const calendar = new Intl.DateTimeFormat("en-US", { month: "short", year: "numer
 
 /** Percent inputs are percentage points. Round only at presentation. */
 export function project(s: Scenario) {
-  const gross = (s.nodes * 8 * 730 * s.price * s.billed) / 100;
-  const advance = (gross * s.advance) / 100;
-  const collections = gross - advance;
-  const principal = s.loan / s.term;
-  const sla = (gross * s.sla) / 100;
+  const hours = (s.nodes * 8 * 730 * s.billed) / 100;
+  const monthlyAdvance = (hours * s.price * s.advance) / 100;
+  const upfront = monthlyAdvance * s.advanceMonths;
+  const loan = Math.max(0, s.equipment - upfront);
+  const months = s.loanYears * 12;
+  const installment = loan / months;
   let cumulative = 0;
-  return Array.from({ length: s.term }, (_, i) => {
+  const rows = Array.from({ length: s.modelYears * 12 }, (_, i) => {
+    const cuts = i < months ? 0 : 1 + Math.floor((i - months) / 12);
+    const price = s.price * (1 - s.priceCut / 100) ** cuts;
+    const gross = hours * price;
+    const sla = (gross * s.sla) / 100;
+    const advance = i < s.advanceMonths ? monthlyAdvance : 0;
+    const collections = gross - advance;
     const date = new Date(Date.UTC(2027, 3 + i));
     const factor = (1 + s.escalation / 100) ** (date.getUTCFullYear() - 2027);
     const rent = s.rent * factor;
@@ -36,8 +46,9 @@ export function project(s: Scenario) {
     const contingency = (eligible * s.contingency) / 100;
     const opex = eligible + contingency + sla;
     const ebitda = gross - opex;
-    const opening = principal * (s.term - i);
-    const balance = principal * (s.term - i - 1);
+    const principal = i < months ? installment : 0;
+    const opening = installment * Math.max(0, months - i);
+    const balance = installment * Math.max(0, months - i - 1);
     const interest = (opening * s.rate) / 1200;
     const payment = principal + interest;
     const credit = i < 24 ? s.prepaidRent / 24 : 0;
@@ -45,6 +56,7 @@ export function project(s: Scenario) {
     cumulative += cash;
     return {
       month: calendar.format(date),
+      price,
       gross,
       rent,
       power,
@@ -67,12 +79,17 @@ export function project(s: Scenario) {
       cumulative,
     };
   });
+  const revenue: number = total(rows, "gross");
+  const profit: number = total(rows, "earnings");
+  const value = profit - s.equipment;
+  const roi = s.equipment ? value / s.equipment : null;
+  return { rows, upfront, loan, revenue, profit, value, roi };
 }
 
-export type Month = ReturnType<typeof project>[number];
+export type Month = ReturnType<typeof project>["rows"][number];
 export type Metric = Exclude<keyof Month, "month">;
 
-export function total(rows: Month[], key: Metric) {
+export function total(rows: Month[], key: Exclude<Metric, "price">): number {
   if (key === "opening") return rows[0].opening;
   if (key === "balance" || key === "cumulative") return rows[rows.length - 1][key];
   return rows.reduce((sum, row) => sum + row[key], 0);

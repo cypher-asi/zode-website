@@ -220,3 +220,8 @@
     grid-column: span 2;
   }
 }
+
+.funding {
+  margin: 6px 0 12px;
+  overflow-wrap: anywhere;
+}
