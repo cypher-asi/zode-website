@@ -1,0 +1,53 @@
+import { Field } from "./Field";
+import type { Scenario } from "./model";
+import styles from "./sim.module.css";
+
+const groups: Record<string, [keyof Scenario, string, number, number, number?][]> = {
+  Contract: [
+    ["price", "$/GPU-hour", 25, 0.01],
+    ["billed", "Billed utilization (%)", 100, 0.1],
+    ["nodes", "B300 nodes", 512, 1, 1],
+    ["term", "Term (months)", 120, 1, 1],
+    ["advance", "Customer advance (%)", 100, 0.1],
+  ],
+  Financing: [
+    ["loan", "Loan ($)", 100000000, 10000],
+    ["rate", "Annual interest (%)", 50, 0.1],
+  ],
+  "Operating costs": [
+    ["rent", "Rent ($/mo)", 500000, 100],
+    ["power", "Power ($/mo)", 500000, 100],
+    ["support", "Insurance & support ($/mo)", 500000, 100],
+    ["software", "Software & security ($/mo)", 100000, 100],
+    ["sla", "SLA (%)", 100, 0.1],
+    ["contingency", "Contingency (%)", 100, 0.1],
+    ["escalation", "January increase (%)", 30, 0.1],
+    ["prepaidRent", "Prepaid rent ($)", 5000000, 1000],
+  ],
+};
+interface Props {
+  scenario: Scenario;
+  update: (scenario: Scenario) => void;
+}
+export function Assumptions({ scenario, update }: Props) {
+  return (
+    <aside className={styles.controls}>
+      {Object.entries(groups).map(([group, fields]) => (
+        <details key={group} open={group === "Contract"}>
+          <summary>{group}</summary>
+          {fields.map(([key, label, max, step, min = 0]) => (
+            <Field
+              key={key}
+              label={label}
+              min={min}
+              max={max}
+              step={step}
+              value={scenario[key]}
+              onChange={(value) => update({ ...scenario, [key]: value })}
+            />
+          ))}
+        </details>
+      ))}
+    </aside>
+  );
+}
