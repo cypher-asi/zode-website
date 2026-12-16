@@ -171,7 +171,7 @@
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
 }
-.scroll th:first-child {
+.scroll th:first-child:not([scope="rowgroup"]) {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -199,7 +199,22 @@
 .scroll thead button:hover {
   text-decoration: underline;
 }
-.scroll tr > :last-child {
+.scroll th[scope="rowgroup"] {
+  text-align: left;
+  background: var(--color-surface-tint);
+  border-top: 2px solid var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.scroll th[scope="rowgroup"] span {
+  display: inline-block;
+  position: sticky;
+  left: 12px;
+}
+.scroll .cashSummary :is(th, td) {
+  font-weight: 700;
+}
+.scroll tr > :last-child:not(:only-child) {
   border-left: 1px solid var(--color-border);
   font-weight: 600;
 }
@@ -208,7 +223,7 @@
   color: var(--color-success);
 }
 @container (max-width: 480px) {
-  .scroll th:first-child {
+  .scroll th:first-child:not([scope="rowgroup"]) {
     max-width: 36cqw;
     white-space: normal;
     overflow-wrap: anywhere;

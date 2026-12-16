@@ -3,23 +3,19 @@ import { labels, money, type Selection } from "./results";
 import { total, type Metric } from "./model";
 import styles from "./sim.module.css";
 
-const metrics: Metric[] = [
-  "cash",
-  "cumulative",
-  "price",
-  "gross",
-  "opex",
-  "ebitda",
-  "earnings",
-  "advance",
-  "collections",
-  "credit",
-  "opening",
-  "principal",
-  "interest",
-  "payment",
-  "balance",
-];
+const groups: Record<string, Metric[]> = {
+  Revenue: ["price", "gross", "advance", "collections"],
+  Expenses: ["opex", "credit", "ebitda", "earnings"],
+  Loan: ["opening", "interest", "principal", "payment", "balance"],
+  "Net cash": ["cash", "cumulative"],
+};
+
+const scheduleLabels = {
+  ...labels,
+  interest: "Interest expense",
+  principal: "Principal repayment",
+  payment: "Total loan payment",
+};
 
 interface Props extends Selection {
   inspect: (index: number) => void;
@@ -70,17 +66,26 @@ export function Schedule({ rows, index, select, inspect }: Props) {
               <th scope="col">Total</th>
             </tr>
           </thead>
-          <tbody>
-            {metrics.map((key) => (
-              <tr key={key}>
-                <th scope="row">{labels[key]}</th>
-                {months.map((row, i) => (
-                  <td key={row.month} data-selected={start + i === index}>{money.format(row[key])}</td>
-                ))}
-                <td>{key === "price" ? "–" : money.format(total(months, key))}</td>
+          {Object.entries(groups).map(([name, metrics]) => (
+            <tbody key={name} className={name === "Net cash" ? styles.cashSummary : undefined}>
+              <tr>
+                <th scope="rowgroup" colSpan={months.length + 2}>
+                  <span>{name}</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
+              {metrics.map((key) => (
+                <tr key={key}>
+                  <th scope="row">{scheduleLabels[key]}</th>
+                  {months.map((row, i) => (
+                    <td key={row.month} data-selected={start + i === index}>
+                      {money.format(row[key])}
+                    </td>
+                  ))}
+                  <td>{key === "price" ? "–" : money.format(total(months, key))}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
     </>
