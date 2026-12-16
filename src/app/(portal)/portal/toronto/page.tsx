@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
-import { requireTeam } from "@/features/zrm/access";
-import { defaults } from "@/features/toronto/defaults";
-import { Simulator } from "@/features/toronto/Simulator";
+import { Suspense } from "react";
+import { PortalLoading } from "@/features/portal/PortalLoading";
+import { TeamSimulator } from "./TeamSimulator";
 
 export const metadata: Metadata = {
   title: "Toronto cash flow | ZODE",
   robots: { index: false, follow: false },
 };
 
-export default async function TorontoPage() {
-  await requireTeam("/portal/toronto");
-  return <Simulator initial={defaults} />;
+export default function TorontoPage() {
+  return (
+    <Suspense fallback={<PortalLoading />}>
+      <TeamSimulator />
+    </Suspense>
+  );
 }
