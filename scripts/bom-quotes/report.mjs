@@ -1,4 +1,5 @@
 import "./register.mjs";
+import { coreDlc } from "../../src/features/cluster/model/coreDlc.ts";
 import { rackAllocations, rackSource } from "../../src/features/deployments/bom/rackCosts.ts";
 import { isRetiredSlot } from "../../src/features/deployments/bom/retiredSlots.ts";
 const { pricedStorageByPhase, storageRequirement } = await import("../../src/features/deployments/bom/storageReport.ts");
@@ -17,7 +18,6 @@ export function activeReport(deployment, phases, quotes, items, lines) {
     const rows = lines.filter((l) => !l.superseded_at && l.phase_id === phase.id && !isRetiredSlot(l.slot_id));
     const allocated = rackAllocations(rows, phase.nodes, sources);
     active.push(...allocated);
-    const server = allocated.find(l => l.part_number === "SYS-822GS-NB3RT" && l.slot_id === "gpu_node");
     const plan = phasePlan({
       ...deployment, storageTbPerNode: Number(deployment.storage_tb_per_node), configuration: readConfiguration(deployment.configuration),
     }, {
@@ -25,6 +25,8 @@ export function activeReport(deployment, phases, quotes, items, lines) {
       configOverrides: readOverrides(phase.config_overrides),
     });
     const { sizing, config, model } = plan;
+    const servers = config.layout === "core" && sizing.nodes === 64
+      ? allocated.filter(l => l.part_number === coreDlc.sku && l.slot_id === "gpu_node") : [];
     const pricedNodes = pricedStorageByPhase(allocated.map(l => ({
       phaseId: l.phase_id, slotId: l.slot_id, quantity: l.quantity, unitUsd: l.unit_usd,
     }))).get(phase.id) ?? 0;
@@ -42,10 +44,11 @@ export function activeReport(deployment, phases, quotes, items, lines) {
           placements: r.parts.map(({ label, model, uStart, uSize }) => ({ label, model, uStart, uSize })),
         })) },
       } : {}),
-      ...(server ? {
-        compute_model: server.part_number,
-        compute_unpriced: server.unit_usd == null,
-        layout_warning: "Legacy design: eight 8U air-cooled systems exceed 48U. Revalidate rack and cooling costs.",
+      ...(servers.length ? {
+        compute_model: coreDlc.sku,
+        compute_unpriced: servers.some(l => l.unit_usd == null),
+        compute_budget_usd: servers.reduce((sum, l) => sum + Number(l.quantity) * Number(l.unit_usd ?? 0), 0),
+        power_warning: coreDlc.warning,
       } : {}),
       phase_id: phase.id, required: sizing.cabinets,
       unquoted: Math.max(0, sizing.cabinets - priced.reduce((n, r) => n + Number(r.quantity), 0)),

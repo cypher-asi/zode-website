@@ -1,3 +1,4 @@
+import { coreDlc } from "./coreDlc";
 import { FABRICS, SUPPORT } from "./catalog";
 import type { PartKind, Rack, RackPart } from "./types";
 
@@ -9,10 +10,21 @@ function part(id: string, kind: PartKind, label: string, model: string, uStart: 
   return { id, kind, label, model, uStart, uSize, kw, specs: [] };
 }
 
-export function coreCompute(rack: Rack): Rack {
-  const nodes = rack.parts.filter(p => p.kind === "gpu").map((p, i) => ({ ...p, uStart: 5 + 4 * i }));
+export function coreCompute(rack: Rack, fullCore: boolean): Rack {
+  const nodes = rack.parts.filter(p => p.kind === "gpu").map((p, i): RackPart => ({
+    ...p, uStart: 5 + 4 * i,
+    ...(fullCore ? {
+      model: coreDlc.label, uSize: 4,
+      specs: [
+        ["GPUs", "NVIDIA HGX B300 · 8 GPUs"],
+        ["CPUs", "Dual Intel Xeon 6700-series supported; installed SKUs unconfirmed"],
+        ["Cooling", "Cold plates on CPUs, GPUs and NVSwitches"],
+      ] as const,
+    } : {}),
+  }));
   return {
     ...rack, usedU: 48, rearPdus,
+    ...(fullCore ? { powerNote: coreDlc.warning } : {}),
     capacityNote: "48U equipment · no bottom clearance",
     parts: [
       part(`${rack.id}-cdu`, "cdu", "KC0150 CDU", "KC0150", 1, 4),

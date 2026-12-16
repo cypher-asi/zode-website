@@ -271,8 +271,25 @@ for (const [slot, expected] of [['gpu_node', /Extrapolated/], ['storage_node', /
 }
 const { SUPERMICRO } = await import('./bom-quotes/supermicro.mjs');
 const systems = itemsOf(SUPERMICRO, 64);
-assert.deepEqual(systems.map(i => i.quantity), [64,64,128,1024,512,128,64,64,64,64]);
+assert.deepEqual(systems.map(i => i.quantity), [64, 64]);
 assert.equal(systems[0].unitUsd * systems[0].quantity, 41760000);
 assert.ok(systems.slice(1).every(i => i.unitUsd === null));
-assert.match(priceBasis({slotId:'gpu_node', unitUsd:652500}, systems[0], SUPERMICRO), /User-supplied/);
-assert.equal(Math.round(export64.bom_total_usd * 100) - 64 * 53225300 + SUPERMICRO.quoted_total_usd * 100, 4797716620);
+assert.match(priceBasis({slotId:'gpu_node', unitUsd:652500}, systems[0], SUPERMICRO), /budget/);
+assert.equal(SUPERMICRO.quoted_total_usd, null);
+const dlcItems = systems.map(i => ({ ...i, quote_id: SUPERMICRO.seed_key, part_number: i.partNumber }));
+const dlcRows = linesOf(dlcItems).map((l, i) => ({ ...l, id: `dlc-${i}`, phase_id: phase.id }));
+const retired = new Set(sourceItems.filter(i => i.section.startsWith('AI Server')).map(i => i.id));
+const dlcReport = activeReport(d64, [p64], [...allQuotes, { ...SUPERMICRO, id: SUPERMICRO.seed_key }],
+  allItems.concat(dlcItems), backup.filter(l => !retired.has(l.quote_item_id)).concat(dlcRows));
+assert.equal(dlcReport.bom_total_usd, 47977166.20);
+const [dlc] = dlcReport.rack_cabinets;
+assert.equal(dlc.compute_budget_usd, 41760000);
+assert.equal(dlc.compute_model, 'SYS-422GS-NB3RT-LCC');
+assert.match(dlc.power_warning, /14\.3.*13\.2/);
+const compute = dlc.design.racks.filter(r => r.placements.some(p => p.model.includes(dlc.compute_model)));
+assert.equal(compute.length, 8);
+for (const rack of compute) {
+  assert.equal(rack.equipmentU, 48);
+  assert.deepEqual(rack.placements.filter(p => p.model.includes(dlc.compute_model)).map(p => [p.uStart, p.uSize]),
+    Array.from({ length: 8 }, (_, i) => [5 + i * 4, 4]));
+}

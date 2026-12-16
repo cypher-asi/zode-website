@@ -1,3 +1,4 @@
+import { coreDlc } from "@/features/cluster/model/coreDlc";
 import "server-only";
 import { PDFDocument, PDFName, PDFString, type Color, type PDFFont, type PDFPage } from "pdf-lib";
 import {
@@ -557,6 +558,10 @@ export async function renderDeploymentPdf(
         const expansion = plan.model?.racks.find(r => r.name === "NET-C");
         const fit = plan.model?.networkFit;
         return [
+          ...(internal && fit && phase.nodes === 64 && phase.platform === "b300" ? [
+            { label: "Planned server", value: coreDlc.label, href: coreDlc.url, wide: true },
+            { label: "Site validation", value: coreDlc.warning, wide: true },
+          ] : []),
           ...(value ? [{ label, value, wide: true }] : []),
           ...(fit && expansion ? [
             { label: "NET-C", value: `${expansion.capacityNote}; ${expansion.kw.toFixed(1)} kW provisional, console TBD`, wide: true },
