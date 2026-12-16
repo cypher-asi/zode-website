@@ -2,7 +2,7 @@
 
 CORE models 64 [Supermicro SYS-422GS-NB3RT-LCC systems](https://www.supermicro.com/en/products/system/gpu/4u/sys-422gs-nb3rt-lcc), each with eight HGX B300 GPUs (512 total). The 4U direct liquid-cooled platform supports dual Intel Xeon 6700-series processors. Cold plates cool CPUs, GPUs and NVSwitches. The 32 DIMM slots, eight E1.S bays and two M.2 slots are capacities; installed memory, storage and CPU SKUs are unconfirmed.
 
-The default **$47,977,166.20 priced subtotal** includes a **$41,760,000 compute budget** (64 × $652,500), $5,618,910.20 in Computacenter allocations and eight provisional $74,782 CDUs ($598,256). The user confirmed that the compute budget includes CPUs, DIMMs, mirrored boot drives, local NVMe drives, front-end DPUs, power cords and assembly with liquid-cooling integration. These components add no separate charge. This is budget inclusion, not a vendor quote or confirmation of the populated configuration. Supplier quote total, date and availability are unconfirmed. Manual allocations can change the subtotal.
+The default **$47,977,166.20 priced subtotal** includes a **$41,760,000 compute subtotal** (64 × $652,500), $5,618,910.20 in Computacenter allocations and eight $74,782 CDUs ($598,256). The server price includes CPUs, DIMMs, mirrored boot drives, local NVMe drives, front-end DPUs, power cords and assembly with liquid-cooling integration. These components add no separate charge. Manual allocations can change the subtotal.
 
 RFS is February 1, 2027 (next February after the December 2026 request; year inferred). At $5.00/GPU-hour, revenue is $2,560/hour or $1,868,800 per 730-hour month. Prepayment is 30% of contract value using the existing term, not a discount on hardware.
 

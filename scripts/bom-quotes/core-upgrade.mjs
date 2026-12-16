@@ -9,6 +9,14 @@ import { isRetiredSlot } from '../../src/features/deployments/bom/retiredSlots.t
 
 export const CORE_ID = '78ee53be-95d8-42f4-9424-f673a3770f9b';
 
+// Match the previous seed text, not arbitrary text containing pricing terminology.
+const oldDlcReference = 'SYS-422GS-NB3RT-LCC · planning budget';
+const oldDlcNotes = 'User budget only, not a vendor quote. Complete rack and onsite service required. Confirm configuration, availability and pricing. https://www.supermicro.com/en/products/system/gpu/4u/sys-422gs-nb3rt-lcc';
+const oldSystemNote = 'User budget, not a quote. Dual Intel Xeon 6700-series sockets; confirm CPU SKUs and population of 32 DIMM slots, eight E1.S bays and two M.2 slots. Cold plates on CPUs, GPUs and NVSwitches.';
+const oldIncludedNote = 'Included in server per user. CORE design requirement; confirm exact configuration with Supermicro.';
+const oldHistorical = 'Historical air-cooled budget; superseded by the liquid-cooled planning budget.';
+const historical = 'Historical air-cooled system; superseded by the liquid-cooled system.';
+
 // Only migrate the original single-phase deployment, never a similarly named copy.
 export async function coreUpgrade(d, phases) {
   const [p] = phases;
@@ -175,6 +183,28 @@ export async function applyCoreOffer(sql) {
   ), legacy as (
     select q.id from deployment_quotes q join target t on t.id = q.deployment_id
     where q.seed_key = 'core:supermicro-822gs-nb3rt'
+  ), dlc as (
+    select q.id from deployment_quotes q join target t on t.id = q.deployment_id
+    where q.seed_key = ${SUPERMICRO.seed_key}
+  ), refresh_quote as (
+    update deployment_quotes q set
+      reference = case when q.reference = ${oldDlcReference} then ${SUPERMICRO.reference} else q.reference end,
+      notes = case when q.notes = ${oldDlcNotes} then ${SUPERMICRO.notes} else q.notes end
+    from dlc where q.id = dlc.id and (q.reference = ${oldDlcReference} or q.notes = ${oldDlcNotes})
+  ), note_changes as (
+    select i.id, n.* from dlc join deployment_quote_items i on i.quote_id = dlc.id
+    cross join (values (${oldSystemNote}::text, ${items[0].notes}::text),
+                       (${oldIncludedNote}::text, ${items[2].notes}::text)) n(previous, replacement)
+  ), refresh_items as (
+    update deployment_quote_items i set notes = n.replacement from note_changes n
+    where i.id = n.id and i.notes = n.previous
+  ), refresh_copies as (
+    update deployment_bom_lines l set notes = n.replacement from note_changes n, target t
+    where l.quote_item_id = n.id and l.notes = n.previous and l.deployment_id = t.id and l.phase_id = t.phase_id
+  ), refresh_history as (
+    update deployment_quotes q set notes = ${historical}::text || substr(q.notes, length(${oldHistorical}::text) + 1)
+    from legacy where q.id = legacy.id and exists (select 1 from dlc)
+      and (q.notes = ${oldHistorical} or starts_with(q.notes, ${oldHistorical + ' '}))
   ), offer as (
     insert into deployment_quotes(deployment_id, vendor, reference, notes, seed_key, quoted_total_usd, position)
     select id, ${SUPERMICRO.vendor}, ${SUPERMICRO.reference}, ${SUPERMICRO.notes}, ${SUPERMICRO.seed_key}, ${SUPERMICRO.quoted_total_usd},
@@ -185,7 +215,7 @@ export async function applyCoreOffer(sql) {
     join offer o on o.deployment_id = t.id left join legacy l on true
   ), historical as (
     update deployment_quotes q set reference = concat('Superseded: ', q.reference),
-      notes = concat_ws(' ', 'Historical air-cooled budget; superseded by the liquid-cooled planning budget.', q.notes)
+      notes = concat_ws(' ', ${historical}::text, q.notes)
     from claimed c where q.id = c.legacy_id
   ), terms as (
     update deployments d set price_gpu_hr = 5, deposit_pct = 30,

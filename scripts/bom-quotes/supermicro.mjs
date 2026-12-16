@@ -4,17 +4,17 @@ import { line } from './shared.mjs';
 // The user confirmed inclusion against CORE's requirements, not vendor part numbers.
 const included = (slot, description, quantity, mfr = null) =>
   line(null, description, quantity, null, { [slot]: 1 }, {
-    mfr, notes: 'Included in server per user. CORE design requirement; confirm exact configuration with Supermicro.',
+    mfr, notes: 'Included in server. CORE design requirement; confirm exact configuration with Supermicro.',
   });
 
 // A planning allocation, not a supplier quote or a populated build sheet.
 export const SUPERMICRO = {
   seed_key: 'core:supermicro-422gs-nb3rt-lcc',
   vendor: 'Supermicro',
-  reference: `${coreDlc.sku} · planning budget`,
+  reference: coreDlc.sku,
   quoted_on: null,
   quoted_total_usd: null,
-  notes: `User budget only, not a vendor quote. Complete rack and onsite service required. Confirm configuration, availability and pricing. ${coreDlc.url}`,
+  notes: `Complete rack and onsite service required. Confirm configuration and availability. ${coreDlc.url}`,
   sections: [{
     title: '4U liquid-cooled HGX B300 · 64-system requirement',
     manufacturer: 'Supermicro',
@@ -22,7 +22,7 @@ export const SUPERMICRO = {
     per: { quoted: 64, phase: n => n },
     lines: [
       line(coreDlc.sku, coreDlc.label, 1, 652500, { gpu_node: 1 }, {
-        notes: 'User budget, not a quote. Dual Intel Xeon 6700-series sockets; confirm CPU SKUs and population of 32 DIMM slots, eight E1.S bays and two M.2 slots. Cold plates on CPUs, GPUs and NVSwitches.',
+        notes: 'Dual Intel Xeon 6700-series sockets; confirm CPU SKUs and population of 32 DIMM slots, eight E1.S bays and two M.2 slots. Cold plates on CPUs, GPUs and NVSwitches.',
       }),
       line(null, 'NVIDIA HGX B300 8-GPU baseboard', 1, null, { gpu_baseboard: 1 }, { mfr: 'NVIDIA' }),
       included('node_cpu', 'Intel Xeon 6 processor', 2, 'Intel'),
