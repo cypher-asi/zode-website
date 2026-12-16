@@ -151,6 +151,23 @@
 .subtotal {
   border-top: 1px solid var(--color-border);
 }
+.scheduleControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.scheduleControls button:first-child {
+  border-radius: var(--radius-inset) 0 0 var(--radius-inset);
+}
+.scheduleControls button:last-child {
+  border-radius: 0 var(--radius-inset) var(--radius-inset) 0;
+}
+.scheduleControls button[aria-pressed="true"] {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  border-color: currentColor;
+}
 .scroll {
   padding: 0;
   margin: 12px 0;
@@ -213,7 +230,7 @@
 .scroll .cashSummary :is(th, td) {
   font-weight: 700;
 }
-.scroll tr > :last-child:not(:only-child) {
+.scroll [data-monthly="true"] tr > :last-child:not(:only-child) {
   border-left: 1px solid var(--color-border);
   font-weight: 600;
 }
