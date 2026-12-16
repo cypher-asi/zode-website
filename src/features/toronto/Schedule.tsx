@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { labels, money, type Selection } from "./results";
 import { total, type Metric } from "./model";
 import styles from "./sim.module.css";
@@ -23,14 +23,22 @@ interface Props extends Selection {
 
 export function Schedule({ rows, index, select, inspect }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<"Monthly" | "Annual">("Monthly");
+  const monthly = view === "Monthly";
   const years = rows.map((row) => row.month.slice(-4));
   const year = years[index];
   const start = years.indexOf(year);
-  const months = rows.slice(start, years.lastIndexOf(year) + 1);
+  const calendar = Array.from(new Set(years), (label) => ({
+    label,
+    months: rows.slice(years.indexOf(label), years.lastIndexOf(label) + 1),
+  }));
+  const summaries = monthly ? calendar.filter((group) => group.label === year) : calendar;
+  const months = monthly ? summaries[0].months : [];
 
   // Reveal external selections without scrolling the page away from the chart.
   useEffect(() => {
     const container = scroll.current;
+    if (!monthly) return;
     const cell = container?.querySelector('thead [aria-current="true"]');
     const label = container?.querySelector("thead th");
     if (!container || !cell || !label) return;
@@ -39,22 +47,38 @@ export function Schedule({ rows, index, select, inspect }: Props) {
     const max = container.getBoundingClientRect().left + container.clientWidth;
     if (left < min) container.scrollLeft += left - min;
     else if (right > max) container.scrollLeft += right - max;
-  }, [index]);
+  }, [index, monthly]);
 
   return (
     <>
       <header>
-        <h2>Monthly schedule</h2>
-        <select
-          aria-label="Schedule year"
-          value={year}
-          onChange={(event) => select(years.indexOf(event.target.value))}
-        >
-          {Array.from(new Set(years), (option) => <option key={option}>{option}</option>)}
-        </select>
+        <h2>{view} schedule</h2>
+        <div className={styles.scheduleControls}>
+          <div role="group" aria-label="Schedule view">
+            {(["Monthly", "Annual"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={view === option}
+                onClick={() => setView(option)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+          {monthly && (
+            <select
+              aria-label="Schedule year"
+              value={year}
+              onChange={(event) => select(years.indexOf(event.target.value))}
+            >
+              {calendar.map(({ label }) => <option key={label}>{label}</option>)}
+            </select>
+          )}
+        </div>
       </header>
-      <div className={styles.scroll} ref={scroll}>
-        <table aria-label={`Monthly schedule for ${year}`}>
+      <div key={view} className={styles.scroll} ref={scroll}>
+        <table aria-label={monthly ? `Monthly schedule for ${year}` : "Annual schedule"} data-monthly={monthly}>
           <thead>
             <tr>
               <th scope="col">Line item</th>
@@ -63,13 +87,15 @@ export function Schedule({ rows, index, select, inspect }: Props) {
                   <button onClick={() => inspect(start + i)}>{row.month}</button>
                 </th>
               ))}
-              <th scope="col">Total</th>
+              {summaries.map(({ label }) => (
+                <th key={label} scope="col">{monthly ? "Total" : label}</th>
+              ))}
             </tr>
           </thead>
           {Object.entries(groups).map(([name, metrics]) => (
             <tbody key={name} className={name === "Net cash" ? styles.cashSummary : undefined}>
               <tr>
-                <th scope="rowgroup" colSpan={months.length + 2}>
+                <th scope="rowgroup" colSpan={1 + months.length + summaries.length}>
                   <span>{name}</span>
                 </th>
               </tr>
@@ -81,7 +107,9 @@ export function Schedule({ rows, index, select, inspect }: Props) {
                       {money.format(row[key])}
                     </td>
                   ))}
-                  <td>{key === "price" ? "–" : money.format(total(months, key))}</td>
+                  {summaries.map(({ label, months }) => (
+                    <td key={label}>{key === "price" ? "–" : money.format(total(months, key))}</td>
+                  ))}
                 </tr>
               ))}
             </tbody>
