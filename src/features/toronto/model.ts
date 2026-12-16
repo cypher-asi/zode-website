@@ -19,14 +19,20 @@ export interface Scenario {
   prepaidRent: number;
 }
 
+export const QUOTE_NODES = 64;
+
 const calendar = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
 /** Percent inputs are percentage points. Round only at presentation. */
 export function project(s: Scenario) {
+  const scale = s.nodes / QUOTE_NODES;
+  const equipment = s.equipment * scale;
+  const support = s.support * scale;
+  const prepaidRent = s.prepaidRent * scale;
   const hours = (s.nodes * 8 * 730 * s.billed) / 100;
   const monthlyAdvance = (hours * s.price * s.advance) / 100;
   const upfront = monthlyAdvance * s.advanceMonths;
-  const loan = Math.max(0, s.equipment - upfront);
+  const loan = Math.max(0, equipment - upfront);
   const months = s.loanYears * 12;
   const installment = loan / months;
   let cumulative = 0;
@@ -38,11 +44,11 @@ export function project(s: Scenario) {
     const advance = i < s.advanceMonths ? monthlyAdvance : 0;
     const collections = gross - advance;
     const date = new Date(Date.UTC(2027, 3 + i));
-    const factor = (1 + s.escalation / 100) ** (date.getUTCFullYear() - 2027);
+    const factor = scale * (1 + s.escalation / 100) ** (date.getUTCFullYear() - 2027);
     const rent = s.rent * factor;
     const power = s.power * factor;
     const software = s.software * factor;
-    const eligible = rent + power + software + s.support;
+    const eligible = rent + power + software + support;
     const contingency = (eligible * s.contingency) / 100;
     const opex = eligible + contingency + sla;
     const ebitda = gross - opex;
@@ -51,7 +57,7 @@ export function project(s: Scenario) {
     const balance = installment * Math.max(0, months - i - 1);
     const interest = (opening * s.rate) / 1200;
     const payment = principal + interest;
-    const credit = i < 24 ? s.prepaidRent / 24 : 0;
+    const credit = i < 24 ? prepaidRent / 24 : 0;
     const cash = collections - opex + credit - payment;
     cumulative += cash;
     return {
@@ -60,7 +66,7 @@ export function project(s: Scenario) {
       gross,
       rent,
       power,
-      support: s.support,
+      support,
       software,
       contingency,
       sla,
@@ -81,9 +87,9 @@ export function project(s: Scenario) {
   });
   const revenue: number = total(rows, "gross");
   const profit: number = total(rows, "earnings");
-  const value = profit - s.equipment;
-  const roi = s.equipment ? value / s.equipment : null;
-  return { rows, upfront, loan, revenue, profit, value, roi };
+  const value = profit - equipment;
+  const roi = equipment ? value / equipment : null;
+  return { rows, equipment, upfront, loan, revenue, profit, value, roi };
 }
 
 export type Month = ReturnType<typeof project>["rows"][number];

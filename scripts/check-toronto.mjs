@@ -93,4 +93,33 @@ for (const [year, count] of [[2027, 9], [2028, 12], [2032, 3]]) {
   close(total(months, "cumulative"), months.at(-1).cumulative);
   close(total(months, "cash"), months.at(-1).cumulative - months[0].cumulative + months[0].cash);
 }
+for (const quote of [defaults, {
+  ...defaults, price: 4.75, billed: 85, priceCut: 10, rate: 12, escalation: 4,
+  equipment: 40000000, rent: 125000, power: 72000, support: 91000,
+  software: 9500, prepaidRent: 860000,
+}]) {
+  const full = project(quote);
+  const reduced = { ...quote, nodes: 32 };
+  const half = project(reduced);
+  for (const key of ["equipment", "loan", "upfront", "revenue", "profit", "value"]) {
+    close(half[key], full[key] / 2);
+  }
+  close(half.roi, full.roi);
+  const amounts = Object.keys(full.rows[0]).filter((key) => !["month", "price"].includes(key));
+  full.rows.forEach((month, i) => {
+    const smaller = half.rows[i];
+    assert.equal(smaller.month, month.month);
+    close(smaller.price, month.price);
+    for (const key of amounts) close(smaller[key], month[key] / 2);
+    close(smaller.earnings / smaller.gross, month.earnings / month.gross);
+  });
+  for (const year of new Set(full.rows.map((row) => row.month.slice(-4)))) {
+    const annual = full.rows.filter((row) => row.month.endsWith(year));
+    const smaller = half.rows.filter((row) => row.month.endsWith(year));
+    for (const key of amounts) close(total(smaller, key), total(annual, key) / 2);
+    close(total(smaller, "earnings") / total(smaller, "gross"),
+      total(annual, "earnings") / total(annual, "gross"));
+  }
+  assert.deepEqual(project({ ...reduced, nodes: 64 }), full);
+}
 console.log("Toronto cash flow checks passed");

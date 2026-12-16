@@ -1,5 +1,5 @@
 import { Field } from "./Field";
-import type { Scenario } from "./model";
+import { QUOTE_NODES, type Scenario } from "./model";
 import styles from "./sim.module.css";
 
 const groups: Record<string, [keyof Scenario, string, number, number, number?][]> = {
@@ -12,14 +12,14 @@ const groups: Record<string, [keyof Scenario, string, number, number, number?][]
     ["advance", "Customer advance (%)", 100, 0.1],
   ],
   Financing: [
-    ["equipment", "Equipment cost ($)", 100000000, 1],
+    ["equipment", `Equipment ($ for ${QUOTE_NODES} nodes)`, 100000000, 1],
     ["loanYears", "Loan term (years)", 10, 1, 1],
     ["rate", "Annual interest (%)", 50, 0.1],
     ["priceCut", "Annual GPU price cut after loan (%)", 100, 0.1],
   ],
   "Operating costs": [
-    ["rent", "Rent ($/mo)", 500000, 100],
-    ["power", "Power ($/mo)", 500000, 100],
+    ["rent", "DC capacity rent ($/mo)", 500000, 100],
+    ["power", "Demand & electricity ($/mo)", 500000, 100],
     ["support", "Insurance & support ($/mo)", 500000, 100],
     ["software", "Software & security ($/mo)", 100000, 100],
     ["sla", "SLA (%)", 100, 0.1],
@@ -38,6 +38,9 @@ export function Assumptions({ scenario, update }: Props) {
       {Object.entries(groups).map(([group, fields]) => (
         <details key={group} open={group !== "Operating costs"}>
           <summary>{group}</summary>
+          {group === "Operating costs" && (
+            <p>Enter dollar amounts for {QUOTE_NODES} nodes. Results scale to {scenario.nodes} nodes.</p>
+          )}
           {fields.map(([key, label, max, step, min = 0]) => (
             <Field
               key={key}
