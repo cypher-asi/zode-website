@@ -154,8 +154,7 @@
 .scroll {
   padding: 0;
   margin: 12px 0;
-  overflow: auto;
-  max-height: 420px;
+  overflow-x: auto;
 }
 .scroll table {
   white-space: nowrap;
