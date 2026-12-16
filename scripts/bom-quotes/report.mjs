@@ -17,6 +17,7 @@ export function activeReport(deployment, phases, quotes, items, lines) {
     const rows = lines.filter((l) => !l.superseded_at && l.phase_id === phase.id && !isRetiredSlot(l.slot_id));
     const allocated = rackAllocations(rows, phase.nodes, sources);
     active.push(...allocated);
+    const server = allocated.find(l => l.part_number === "SYS-822GS-NB3RT" && l.slot_id === "gpu_node");
     const plan = phasePlan({
       ...deployment, storageTbPerNode: Number(deployment.storage_tb_per_node), configuration: readConfiguration(deployment.configuration),
     }, {
@@ -40,6 +41,11 @@ export function activeReport(deployment, phases, quotes, items, lines) {
           rear0U: r.rearPdus, pdusPerFeed: r.pdusPerFeed,
           placements: r.parts.map(({ label, model, uStart, uSize }) => ({ label, model, uStart, uSize })),
         })) },
+      } : {}),
+      ...(server ? {
+        compute_model: server.part_number,
+        compute_unpriced: server.unit_usd == null,
+        layout_warning: "Legacy design: eight 8U air-cooled systems exceed 48U. Revalidate rack and cooling costs.",
       } : {}),
       phase_id: phase.id, required: sizing.cabinets,
       unquoted: Math.max(0, sizing.cabinets - priced.reduce((n, r) => n + Number(r.quantity), 0)),
