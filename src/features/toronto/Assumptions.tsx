@@ -1,5 +1,5 @@
 import { Field } from "./Field";
-import { DEFAULT_IT_PERCENT, QUOTE_NODES, type Scenario } from "./model";
+import { allocation, DEFAULT_IT_PERCENT, QUOTE_NODES, type Scenario } from "./model";
 import { money } from "./results";
 import styles from "./sim.module.css";
 
@@ -20,7 +20,6 @@ const groups: Record<string, [keyof Scenario, string, number, number, number?][]
   "Operating costs": [
     ["rent", "DC capacity rent ($/mo)", 500000, 100],
     ["power", "Demand & electricity ($/mo)", 500000, 100],
-    ["support", "Insurance & support ($/mo)", 500000, 100],
     ["software", "Software & security ($/mo)", 100000, 100],
     ["sla", "SLA (%)", 100, 0.1],
     ["contingency", "Contingency (%)", 100, 0.1],
@@ -35,13 +34,25 @@ interface Props {
   update: (scenario: Scenario) => void;
 }
 export function Assumptions({ scenario, update, nodeWithIT, equipment }: Props) {
+  const split = allocation(scenario);
   return (
     <aside className={styles.controls}>
       {Object.entries(groups).map(([group, fields]) => (
         <details key={group} open={group !== "Operating costs"}>
           <summary>{group}</summary>
           {group === "Operating costs" && (
-            <p>Enter dollar amounts for {QUOTE_NODES} nodes. Results scale to {scenario.nodes} nodes.</p>
+            <>
+              <p>Enter dollar amounts for {QUOTE_NODES} nodes. Results scale to {scenario.nodes} nodes.</p>
+              <Field cents label="Insurance & support quote ($/mo)" min={split.minimumQuote} max={500000}
+                step={0.01} value={scenario.insuranceSupportQuote}
+                onChange={(insuranceSupportQuote) => update({ ...scenario, insuranceSupportQuote })} />
+              <p>The quote has no source split. Allocate it below. Any remainder stays in operating costs.</p>
+              <Field cents label="Insurance ($/mo)" min={0} max={split.maxInsurance} step={0.01}
+                value={scenario.insurance} onChange={(insurance) => update({ ...scenario, insurance })} />
+              <Field cents label="Support ($/mo)" min={0} max={split.maxSupport} step={0.01}
+                value={scenario.support} onChange={(support) => update({ ...scenario, support })} />
+              <p>Unallocated: <output>{money.format(split.unallocated)}/mo</output></p>
+            </>
           )}
           {group === "Financing" && (
             <>

@@ -15,7 +15,10 @@ export const defaults: Scenario = {
   rate: 15,
   rent: 140_000,
   power: 68_328,
-  support: 93_333.33,
+  // The quote does not specify a split.
+  insuranceSupportQuote: 93_333.33,
+  insurance: 0,
+  support: 0,
   software: 10_833.33,
   sla: 1,
   contingency: 3,

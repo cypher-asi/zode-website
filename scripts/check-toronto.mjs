@@ -56,7 +56,27 @@ close(rows[8].rent, 140000);
 close(rows[9].rent, 144200);
 close(rows[21].power, 68328 * 1.03 ** 2);
 close(rows[21].software, 10833.33 * 1.03 ** 2);
-close(rows[21].support, 93333.33);
+close(rows[21].insurance, 0);
+close(rows[21].support, 0);
+close(rows[21].unallocated, 93333.33);
+assert.throws(() => project({ ...defaults, insurance: 30000, support: 63333.34 }), RangeError);
+assert.throws(() => project({ ...defaults, insurance: -1 }), RangeError);
+for (const [insurance, support, remainder] of [[30000, 40000, 23333.33], [30000, 63333.33, 0]]) {
+  const split = project({ ...defaults, nodes: 32, insurance, support });
+  close(split.profit, profit / 2);
+  const years = Object.values(Object.groupBy(split.rows, (row) => row.month.slice(-4)));
+  for (const period of [...split.rows.map((row) => [row]), ...years]) {
+    close(total(period, "insurance"), insurance * period.length / 2);
+    close(total(period, "support"), support * period.length / 2);
+    close(total(period, "unallocated"), remainder * period.length / 2);
+    close(operatingCosts.reduce((sum, key) => sum + total(period, key), 0), total(period, "opex"));
+  }
+  split.rows.forEach((row, i) => {
+    close(row.opex, rows[i].opex / 2);
+    close(row.contingency, rows[i].contingency / 2);
+  });
+}
+close(project({ ...defaults, insuranceSupportQuote: 0 }).rows[0].opex, rows[0].opex - 93333.33 * 1.03);
 close(rows[23].credit, 927680 / 24);
 close(rows[24].credit, 0);
 close(total(rows, "credit"), 927680);

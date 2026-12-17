@@ -12,6 +12,8 @@ export interface Scenario {
   rate: number;
   rent: number;
   power: number;
+  insuranceSupportQuote: number;
+  insurance: number;
   support: number;
   software: number;
   sla: number;
@@ -26,13 +28,39 @@ export const NODE_HOURS = 8 * 730;
 
 const calendar = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
+// Compare quoted dollar inputs in cents before applying node scaling.
+export function allocation(s: Scenario) {
+  function cents(amount: number) {
+    const value = Math.round(amount * 100);
+    if (!Number.isSafeInteger(value) || value / 100 !== amount) {
+      throw new RangeError("Use dollar amounts with at most two decimal places.");
+    }
+    return value;
+  }
+  const quote = cents(s.insuranceSupportQuote);
+  const insurance = cents(s.insurance);
+  const support = cents(s.support);
+  const remaining = quote - insurance - support;
+  if (insurance < 0 || support < 0 || remaining < 0) {
+    throw new RangeError("Insurance and support must fit within the quote.");
+  }
+  return {
+    minimumQuote: (insurance + support) / 100,
+    maxInsurance: (quote - support) / 100,
+    maxSupport: (quote - insurance) / 100,
+    unallocated: remaining / 100,
+  };
+}
+
 /** Percent inputs are percentage points. Round only at presentation. */
 export function project(s: Scenario) {
   const scale = s.nodes / QUOTE_NODES;
   const itPercent = s.itPercent ?? DEFAULT_IT_PERCENT;
   const nodeWithIT = s.nodeCost * (1 + itPercent / 100);
   const equipment = s.nodes * nodeWithIT;
+  const insurance = s.insurance * scale;
   const support = s.support * scale;
+  const unallocated = allocation(s).unallocated * scale;
   const prepaidRent = s.prepaidRent * scale;
   const hours = (s.nodes * NODE_HOURS * s.billed) / 100;
   const monthlyAdvance = (hours * s.price * s.advance) / 100;
@@ -53,7 +81,7 @@ export function project(s: Scenario) {
     const rent = s.rent * factor;
     const power = s.power * factor;
     const software = s.software * factor;
-    const eligible = rent + power + software + support;
+    const eligible = rent + power + software + s.insuranceSupportQuote * scale;
     const contingency = (eligible * s.contingency) / 100;
     const opex = eligible + contingency + sla;
     const ebitda = gross - opex;
@@ -71,7 +99,9 @@ export function project(s: Scenario) {
       gross,
       rent,
       power,
+      insurance,
       support,
+      unallocated,
       software,
       contingency,
       sla,
@@ -107,4 +137,6 @@ export function total(rows: Month[], key: Exclude<Metric, "price">): number {
 }
 
 
-export const operatingCosts: readonly Metric[] = ["rent", "power", "support", "software", "contingency", "sla"];
+export const operatingCosts: readonly Metric[] = [
+  "rent", "power", "insurance", "support", "unallocated", "software", "contingency", "sla",
+];
