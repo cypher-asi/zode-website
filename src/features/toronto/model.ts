@@ -5,7 +5,7 @@ export interface Scenario {
   advanceMonths: number;
   advance: number;
   nodeCost: number;
-  purchasePercent: number;
+  itPercent: number;
   loanYears: number;
   modelYears: number;
   priceCut: number;
@@ -20,6 +20,7 @@ export interface Scenario {
   prepaidRent: number;
 }
 
+export const DEFAULT_IT_PERCENT = 18;
 export const QUOTE_NODES = 64;
 export const NODE_HOURS = 8 * 730;
 
@@ -28,7 +29,9 @@ const calendar = new Intl.DateTimeFormat("en-US", { month: "short", year: "numer
 /** Percent inputs are percentage points. Round only at presentation. */
 export function project(s: Scenario) {
   const scale = s.nodes / QUOTE_NODES;
-  const equipment = (s.nodes * s.nodeCost * s.purchasePercent) / 100;
+  const itPercent = s.itPercent ?? DEFAULT_IT_PERCENT;
+  const nodeWithIT = s.nodeCost * (1 + itPercent / 100);
+  const equipment = s.nodes * nodeWithIT;
   const support = s.support * scale;
   const prepaidRent = s.prepaidRent * scale;
   const hours = (s.nodes * NODE_HOURS * s.billed) / 100;
@@ -91,7 +94,7 @@ export function project(s: Scenario) {
   const profit: number = total(rows, "earnings");
   const value = profit - equipment;
   const roi = equipment ? value / equipment : null;
-  return { rows, equipment, upfront, loan, revenue, profit, value, roi };
+  return { rows, nodeWithIT, equipment, upfront, loan, revenue, profit, value, roi };
 }
 
 export type Month = ReturnType<typeof project>["rows"][number];

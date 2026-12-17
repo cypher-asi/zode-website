@@ -5,6 +5,8 @@ import { NODE_HOURS, operatingCosts, project, total } from "../src/features/toro
 // Next normally resolves this marker for server components.
 const hooks = registerHooks({
   resolve(id, context, next) {
+    // Native Node needs the extension on the defaults module's model import.
+    if (id === "./model") return next("./model.ts", context);
     return id === "server-only"
       ? { url: "data:text/javascript,", shortCircuit: true }
       : next(id, context);
@@ -14,14 +16,23 @@ const { defaults } = await import("../src/features/toronto/defaults.ts");
 hooks.deregister();
 const close = (actual, expected) =>
   assert.ok(Math.abs(actual - expected) < 0.00001, `${actual} != ${expected}`);
-const { rows, equipment, upfront, loan, revenue, profit, value, roi } = project(defaults);
-close(equipment, 46_413_120);
+const baseline = project(defaults);
+const { rows, equipment, upfront, loan, revenue, profit, value, roi } = baseline;
+assert.equal(defaults.nodeCost, 650_000);
+assert.equal(defaults.itPercent, 18);
+close(baseline.nodeWithIT, 767_000);
+close(equipment, 49_088_000);
+close(project({ ...defaults, nodes: 32 }).equipment, 24_544_000);
+const legacy = { ...defaults, purchasePercent: 100 };
+delete legacy.itPercent;
+assert.deepEqual(project(legacy), baseline);
 close(upfront, 26910720);
-close(loan, 19502400);
+close(loan, 22_177_280);
+const firstInterest = 277_216;
 close(revenue, 1868800 * 60);
 close(profit, revenue - total(rows, "opex") - total(rows, "interest"));
-close(value, profit - 46413120);
-close(roi, value / 46413120);
+close(value, profit - equipment);
+close(roi, value / equipment);
 close(total(rows, "cash"), value + defaults.prepaidRent);
 close(rows[35].balance, 0);
 close(rows[36].payment, 0);
@@ -34,11 +45,11 @@ for (const [key, value] of Object.entries({
   gross: 1868800,
   opex: 340557.4998,
   ebitda: 1528242.5002,
-  interest: 243780,
+  interest: firstInterest,
   principal: loan / 36,
-  payment: loan / 36 + 243780,
+  payment: loan / 36 + firstInterest,
   collections: 1308160,
-  cash: 1308160 - 340557.4998 + 927680 / 24 - loan / 36 - 243780,
+  cash: 1308160 - 340557.4998 + 927680 / 24 - loan / 36 - firstInterest,
 }))
   close(rows[0][key], value);
 close(rows[8].rent, 140000);
@@ -50,7 +61,7 @@ close(rows[23].credit, 927680 / 24);
 close(rows[24].credit, 0);
 close(total(rows, "credit"), 927680);
 close(total(rows, "principal"), loan);
-close(total(rows, "interest"), (243780 * 37) / 2);
+close(total(rows, "interest"), (firstInterest * 37) / 2);
 close(total(rows, "balance"), 0);
 close(total(rows, "cash"), total(rows, "cumulative"));
 for (const r of rows) {
@@ -96,7 +107,7 @@ for (const [year, count] of [[2027, 9], [2028, 12], [2032, 3]]) {
 }
 for (const quote of [defaults, {
   ...defaults, price: 4.75, billed: 85, priceCut: 10, rate: 12, escalation: 4,
-  nodeCost: 781250, purchasePercent: 80, rent: 125000, power: 72000, support: 91000,
+  nodeCost: 781250, itPercent: 12.5, rent: 125000, power: 72000, support: 91000,
   software: 9500, prepaidRent: 860000,
 }]) {
   const full = project(quote);
@@ -124,14 +135,19 @@ for (const quote of [defaults, {
   assert.deepEqual(project({ ...reduced, nodes: 64 }), full);
 }
 // Purchase terms affect the investment and its financing, not GPU billing or opex.
-for (const [nodeCost, purchasePercent, expectedEquipment] of [
-  [800_000, 100, 51_200_000],
-  [800_000, 62.5, 32_000_000],
-  [800_000, 25, 12_800_000], // Fully covered by the customer advance.
-  [800_000, 0, 0],
-  [0, 100, 0],
+for (const [nodeCost, itPercent, expectedPerNode] of [
+  [650_000, 0, 650_000],
+  [650_000, 12.5, 731_250],
+  [800_000, 18, 944_000],
+  [200_000, 25, 250_000], // Fully covered by the customer advance.
+  [0, 18, 0],
 ]) {
-  const purchase = project({ ...defaults, nodeCost, purchasePercent });
+  const edited = { ...legacy, nodeCost, itPercent };
+  const purchase = project(edited);
+  assert.deepEqual(project({ ...edited, nodeCost: defaults.nodeCost, itPercent: defaults.itPercent }), baseline);
+  close(purchase.nodeWithIT, expectedPerNode);
+  const expectedEquipment = 64 * expectedPerNode;
+  close(purchase.revenue, revenue);
   close(purchase.equipment, expectedEquipment);
   close(purchase.upfront, upfront);
   close(purchase.loan, Math.max(0, expectedEquipment - upfront));
@@ -139,9 +155,19 @@ for (const [nodeCost, purchasePercent, expectedEquipment] of [
   close(purchase.value, purchase.profit - expectedEquipment);
   if (expectedEquipment === 0) assert.equal(purchase.roi, null);
   else close(purchase.roi, purchase.value / expectedEquipment);
+  const principal = purchase.loan / 36;
   purchase.rows.forEach((row, i) => {
+    const opening = principal * Math.max(36 - i, 0);
+    close(row.opening, opening);
+    close(row.interest, opening * 0.15 / 12);
+    close(row.principal, i < 36 ? principal : 0);
+    close(row.payment, row.principal + row.interest);
     for (const key of ["price", "gross", "opex", ...operatingCosts]) close(row[key], rows[i][key]);
   });
+  const firstYear = purchase.rows.slice(0, 9); // April–December 2027
+  close(total(firstYear, "principal"), 9 * principal);
+  close(total(firstYear, "interest"), 9 * (purchase.loan - 4 * principal) * 0.15 / 12);
+  close(total(firstYear, "balance"), purchase.loan - 9 * principal);
 }
 const discounted = project({ ...defaults, price: 3, billed: 50, priceCut: 25 });
 close(discounted.equipment, equipment);

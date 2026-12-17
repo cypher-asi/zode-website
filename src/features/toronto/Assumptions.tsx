@@ -1,5 +1,6 @@
 import { Field } from "./Field";
-import { QUOTE_NODES, type Scenario } from "./model";
+import { DEFAULT_IT_PERCENT, QUOTE_NODES, type Scenario } from "./model";
+import { money } from "./results";
 import styles from "./sim.module.css";
 
 const groups: Record<string, [keyof Scenario, string, number, number, number?][]> = {
@@ -12,8 +13,6 @@ const groups: Record<string, [keyof Scenario, string, number, number, number?][]
     ["advance", "Customer advance (%)", 100, 0.1],
   ],
   Financing: [
-    ["nodeCost", "B300 hardware ($/node)", 100000000, 1],
-    ["purchasePercent", "Purchase (% of hardware cost)", 100, 0.1],
     ["loanYears", "Loan term (years)", 10, 1, 1],
     ["rate", "Annual interest (%)", 50, 0.1],
     ["priceCut", "Annual GPU price cut after loan (%)", 100, 0.1],
@@ -31,9 +30,11 @@ const groups: Record<string, [keyof Scenario, string, number, number, number?][]
 };
 interface Props {
   scenario: Scenario;
+  nodeWithIT: number;
+  equipment: number;
   update: (scenario: Scenario) => void;
 }
-export function Assumptions({ scenario, update }: Props) {
+export function Assumptions({ scenario, update, nodeWithIT, equipment }: Props) {
   return (
     <aside className={styles.controls}>
       {Object.entries(groups).map(([group, fields]) => (
@@ -43,7 +44,14 @@ export function Assumptions({ scenario, update }: Props) {
             <p>Enter dollar amounts for {QUOTE_NODES} nodes. Results scale to {scenario.nodes} nodes.</p>
           )}
           {group === "Financing" && (
-            <p>One-time purchase = nodes × hardware cost per node × purchase percentage / 100.</p>
+            <>
+              <Field label="Node cost ($/node)" min={0} max={100000000} step={1}
+                value={scenario.nodeCost} onChange={(nodeCost) => update({ ...scenario, nodeCost })} />
+              <Field label="IT (%)" min={0} max={100} step={0.1}
+                value={scenario.itPercent ?? DEFAULT_IT_PERCENT} onChange={(itPercent) => update({ ...scenario, itPercent })} />
+              <p><label>Node + IT cost ($/node): <output>{money.format(nodeWithIT)}</output></label></p>
+              <p><label>Total equipment cost: <output>{money.format(equipment)}</output></label></p>
+            </>
           )}
           {fields.map(([key, label, max, step, min = 0]) => (
             <Field
