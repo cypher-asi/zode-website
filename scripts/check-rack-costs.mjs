@@ -39,6 +39,7 @@ const { config, sizing, model } = phasePlan({ ...deployment, configuration: read
 assert.deepEqual([sizing.computeRacks, sizing.networkRacks], [4, 2]);
 assert.deepEqual([sizing.leaves, sizing.spines, sizing.oob, sizing.mgmt, sizing.storageSwitches, sizing.storageFabricSwitches], [8, 4, 6, 6, 2, 2]);
 assert.equal(config.rackU, 48);
+assert.equal(sizing.feedPdus, 24); // CORE32: four compute racks × 5 + two network racks × 2.
 const { rackDesignHref } = await import("../src/features/deployments/types.ts");
 const href = rackDesignHref({ ...deployment, phases: [{...phase, mw: null}], storageTbPerNode: 4 });
 assert.match(href, /layout=core/);
@@ -224,7 +225,7 @@ assert.deepEqual(fit.unplaced, []);
 assert.equal(new Set(m64.racks.map(r => `${r.row}:${r.slot}`)).size, 11);
 assert.equal(new Set(m64.racks.flatMap(r => r.parts.map(p => p.id))).size, m64.racks.flatMap(r => r.parts).length);
 assert.deepEqual([s64.oob, s64.fabricManagers, s64.edge, s64.firewalls], [10, 2, 2, 2]);
-assert.ok(m64.racks.every(r => r.feeds === 2 && r.pdusPerFeed === (r.kind === "compute" ? 5 : 2)));
+assert.ok(m64.racks.every(r => r.feeds === 2 && r.pdusPerFeed === (r.kind === "compute" ? 5 : 4)));
 for (const r of m64.racks.filter(r => ["NET-A", "NET-B"].includes(r.name))) {
   assert.deepEqual(r.parts.filter(p => ["reserve", "patching"].includes(p.kind)).map(p => [p.uStart, p.uSize]), [[1, 5], [43, 6]]);
 }
@@ -254,7 +255,7 @@ assert.doesNotMatch(JSON.stringify(shared), /PRIVATE|integration|software|warran
 for (const row of shared.rows) assert.deepEqual(Object.keys(row), ['label', 'required', 'allocated', 'status']);
 for (const [id, required, allocated] of [
   ['gpu_node', 64, 64], ['node_nvme', 512, 384], ['storage_switch_power_cord', 16, 0],
-  ['rack_pdu_a', 46, 16], ['rack_pdu_b', 46, 16], ['storage_node', 8, 8],
+  ['rack_pdu_a', 52, 16], ['rack_pdu_b', 52, 16], ['storage_node', 8, 8],
   ['cabinet', 11, 0], ['console_server', 1, 0], ['frontend_optics', '1 lot', 0], ['wan_optics', '1 lot', 0],
 ]) {
   const label = coverage64.slots.find(r => r.slot.id === id).slot.label;
