@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { nodeLine, operatingCosts, project, total } from "../src/features/toronto/model.ts";
+import { NODE_HOURS, operatingCosts, project, total } from "../src/features/toronto/model.ts";
 
 // Next normally resolves this marker for server components.
 const hooks = registerHooks({
@@ -122,26 +122,24 @@ for (const quote of [defaults, {
   }
   assert.deepEqual(project({ ...reduced, nodes: 64 }), full);
 }
-for (const nodes of [64, 32, 64]) {
-  const { rows } = project({ ...defaults, nodes });
-  const first = rows[0];
-  const rent = nodeLine(-first.rent, first.gross, nodes);
-  close(rent.price, 29200);
-  close(rent.perNode, -2187.5);
-  close(rent.share, -2187.5 / 29200);
-  for (const months of [rows.slice(0, 9), rows.slice(9, 21), rows.slice(-3)]) {
-    const gross = total(months, "gross");
-    const net = nodeLine(total(months, "earnings"), gross, nodes);
-    close(net.price, 29200 * months.length);
-    close(net.share, total(months, "earnings") / gross);
+close(defaults.price * NODE_HOURS, 29200);
+for (const nodes of [64, 32]) {
+  const baseline = project({ ...defaults, nodes });
+  for (const monthly of [25000.25, 0, 29200]) {
+    const scenario = { ...defaults, nodes, price: monthly / NODE_HOURS };
+    const edited = project(scenario);
+    if (monthly === 29200) assert.deepEqual(edited, baseline);
+    edited.rows.forEach((row, i) => {
+      close(row.gross, monthly * nodes);
+      for (const key of ["rent", "power", "support", "software", "contingency"]) {
+        close(row[key], baseline.rows[i][key]);
+      }
+      close(row.sla, row.gross * defaults.sla / 100);
+    });
+    const discounted = project({ ...scenario, billed: 50, priceCut: 25 });
+    close(discounted.rows[36].gross, monthly * nodes * 0.5 * 0.75);
   }
 }
-const mixed = project({ ...defaults, price: 4, billed: 50, priceCut: 25 }).rows.slice(33, 45);
-const mixedGross = total(mixed, "gross");
-close(nodeLine(mixedGross, mixedGross, 64).price, 8 * 730 * 0.5 * (3 * 4 + 9 * 3));
-assert.deepEqual(nodeLine(0, 0, 0), { perNode: null, price: null, share: null });
-assert.deepEqual(nodeLine(64, 0, 64), { perNode: 1, price: 0, share: null });
-assert.equal(nodeLine(0, 64, 64).share, 0);
 for (const [nodes, price] of [[64, 5], [32, 5], [64, 3], [32, 3]]) {
   const { rows } = project({ ...defaults, nodes, price });
   if (price === 3) {
@@ -150,13 +148,9 @@ for (const [nodes, price] of [[64, 5], [32, 5], [64, 3], [32, 3]]) {
   }
   const years = Object.values(Object.groupBy(rows, (row) => row.month.slice(-4)));
   for (const period of [...rows.map((row) => [row]), ...years]) {
-    const gross = total(period, "gross");
     const expense = total(period, "opex");
     const lines = operatingCosts.map((key) => total(period, key));
     close(lines.reduce((sum, amount) => sum + amount, 0), expense);
-    const details = lines.map((amount) => nodeLine(amount, gross, nodes));
-    close(details.reduce((sum, line) => sum + line.perNode, 0), expense / nodes);
-    close(details.reduce((sum, line) => sum + line.share, 0), expense / gross);
   }
 }
 console.log("Toronto cash flow checks passed");

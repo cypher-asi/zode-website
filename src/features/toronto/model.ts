@@ -20,6 +20,7 @@ export interface Scenario {
 }
 
 export const QUOTE_NODES = 64;
+export const NODE_HOURS = 8 * 730;
 
 const calendar = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -29,7 +30,7 @@ export function project(s: Scenario) {
   const equipment = s.equipment * scale;
   const support = s.support * scale;
   const prepaidRent = s.prepaidRent * scale;
-  const hours = (s.nodes * 8 * 730 * s.billed) / 100;
+  const hours = (s.nodes * NODE_HOURS * s.billed) / 100;
   const monthlyAdvance = (hours * s.price * s.advance) / 100;
   const upfront = monthlyAdvance * s.advanceMonths;
   const loan = Math.max(0, equipment - upfront);
@@ -101,10 +102,5 @@ export function total(rows: Month[], key: Exclude<Metric, "price">): number {
   return rows.reduce((sum, row) => sum + row[key], 0);
 }
 
-export function nodeLine(amount: number, gross: number, nodes: number) {
-  const perNode = nodes > 0 ? amount / nodes : null;
-  const price = nodes > 0 ? gross / nodes : null;
-  return { perNode, price, share: price && perNode !== null ? perNode / price : null };
-}
 
 export const operatingCosts: readonly Metric[] = ["rent", "power", "support", "software", "contingency", "sla"];
