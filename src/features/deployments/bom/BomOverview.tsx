@@ -10,6 +10,7 @@ import { TabLink } from "../DeploymentTabs";
 import { formatCount, formatUsd, plural } from "../format";
 import { platformLabel, type Deployment, type Phase } from "../types";
 import { STATUS_LABELS, phaseCoverage, type SlotCoverage } from "./coverage";
+import { excludedFromPricing } from "./sharedHardware";
 import { priceBasis } from "./priceBasis";
 import { phaseBuilderHref, phaseLabel, phasePlan, type PhasePlan } from "./phase";
 import { SLOT_SECTIONS } from "./slots";
@@ -66,7 +67,7 @@ function StatusDot({ row }: { row: Pick<SlotCoverage, "status" | "slot" | "requi
 export function slotFill(row: Pick<SlotCoverage, "slot" | "required" | "filled" | "lines">): string {
   if (row.slot.unit === "lot") {
     if (!row.required) return "Lot, not needed";
-    return row.lines.length ? "Lot" : "Lot, not in BOM";
+    return `${row.filled > 0 ? 1 : 0} of 1 lot`;
   }
   return row.required ? `${qty(row.filled)} of ${qty(row.required)}` : `${qty(row.filled)} in BOM, none needed`;
 }
@@ -104,8 +105,8 @@ function LineCells({ line, lookup }: { line: BomLine; lookup: Lookup }): ReactEl
       </td>
       <td data-text="">{line.manufacturer}</td>
       <td className={styles.nowrap}>{qty(line.quantity)}</td>
-      <td className={styles.nowrap}>{line.unitUsd === null ? "—" : formatCents(line.unitUsd)}</td>
-      <td className={styles.nowrap}>{line.unitUsd === null ? "" : formatCents(lineUsd(line))}</td>
+      <td className={styles.nowrap}>{line.unitUsd === null ? "No unit rate" : formatCents(line.unitUsd)}</td>
+      <td className={styles.nowrap}>{line.unitUsd === null ? "Not added" : formatCents(lineUsd(line))}</td>
     </>
   );
 }
@@ -117,7 +118,8 @@ function LineTable({
   sectionUsd,
   totalUsd,
   lookup,
-}: ReturnType<typeof phaseCoverage> & { lookup: Lookup }): ReactElement {
+  core64,
+}: ReturnType<typeof phaseCoverage> & { lookup: Lookup; core64: boolean }): ReactElement {
   return (
     <div className={styles.tableWrap}>
       <table className={styles.table}>
@@ -161,7 +163,7 @@ function LineTable({
                     </td>
                     <th scope="row" data-text="" rowSpan={span} className={styles.slotCell}>
                       <SlotName row={row} />
-                      <span className={styles.sub}>{slotFill(row)}</span>
+                      <span className={styles.sub}>{statusLabel(row)} · {slotFill(row)}</span>
                       {row.required > row.filled && row.slot.unit !== "lot" && (
                         <span className={styles.warn}>{qty(row.required - row.filled)} unallocated</span>
                       )}
@@ -173,7 +175,7 @@ function LineTable({
                     <tr key={row.slot.id} data-empty="">
                       {head}
                       <td data-text="" colSpan={6}>
-                        <span className={styles.sub}>{row.slot.id === "cabinet" ? "Supplier and unit price unquoted" : "Unpriced in BOM"}</span>
+                        <span className={styles.sub}>{excludedFromPricing(core64, row) ? "Excluded from pricing" : "Unpriced in BOM"}</span>
                       </td>
                     </tr>
                   );
@@ -245,7 +247,8 @@ function PhaseBom({
   const overrides = overrideLabels(phase.configOverrides, plan.config);
   const title = `${phaseLabel(phase, index)} · ${formatCount(phase.nodes)} ${platformLabel(phase.platform)} nodes`;
   const nodes = sizing.nodes;
-  const supermicro = cluster?.config.layout === "core" && nodes === 64 && lines.find((line) => line.partNumber === coreDlc.sku && line.slotId === "gpu_node");
+  const core64 = plan.config.layout === "core" && nodes === 64;
+  const supermicro = core64 && lines.find((line) => line.partNumber === coreDlc.sku && line.slotId === "gpu_node");
   const needed = coverage.slots.filter((row) => !row.slot.optional && row.required > 0);
   const covered = needed.filter((row) => row.status === "covered" || row.status === "over").length;
 
@@ -268,14 +271,16 @@ function PhaseBom({
       </div>
       {plan.model?.networkFit && <p className={plan.model.networkFit.shortfallU ? styles.warn : undefined}>{plan.model.networkFit.summary}</p>}
       {supermicro && (
-        <p className={styles.warn}>
-          <a href={coreDlc.url}>{coreDlc.label}</a>: {supermicro.quantity} systems.
-          {supermicro.unitUsd === null && " Totals exclude unpriced servers."} Eight 4U nodes, a 4U CDU and six 2U PDUs fill 48U with no clearance. {coreDlc.warning}{" "}
-          At 208 V, each PSU is rated at 6 kW (12 kW per redundant pair). The BOM assumes ten power cords per node,
-          but the system has four supplies. Have an electrical reviewer confirm the cord count and feed connections.
-        </p>
+        <details>
+          <summary>CORE 64 technical notes</summary>
+          <ul>
+            <li>Rack clearance: eight 4U nodes, a 4U CDU and six 2U PDUs use all 48U.</li>
+            <li>Power per node: 14.3 kW planned versus 12 kW redundant capacity at 208 V.</li>
+            <li>Cords per node: ten planned for four supplies. Confirm feed connections against the <a href={coreDlc.url}>system specification</a>.</li>
+          </ul>
+        </details>
       )}
-      {cluster?.config.layout === "core" && nodes === 64 && (
+      {core64 && (
         <details>
           <summary>CORE 64 configuration and allocations</summary>
           {supermicro ? (
@@ -319,7 +324,7 @@ function PhaseBom({
           <span className={styles.figureLabel}>Slots covered{coverage.gaps ? ` · ${coverage.gaps} to fill` : ""}</span>
         </div>
       </div>
-      <LineTable {...coverage} lookup={lookup} />
+      <LineTable {...coverage} lookup={lookup} core64={core64} />
     </section>
   );
 }

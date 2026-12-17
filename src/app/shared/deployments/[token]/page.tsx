@@ -23,9 +23,9 @@ async function HardwareTables({ deployment }: { deployment: Deployment }): Promi
   return <>{phases.map(({ phase, rows }) => rows.length ? (
     <table key={phase}>
       <caption>Phase {phase}</caption>
-      <thead><tr><th scope="col">Hardware</th><th scope="col">Required</th><th scope="col">Allocated</th></tr></thead>
-      <tbody>{rows.map(({ label, required, allocated }) => (
-        <tr key={label}><th scope="row">{label}</th><td>{required ?? "Unknown"}</td><td>{allocated ?? "Unknown"}</td></tr>
+      <thead><tr><th scope="col">Hardware</th><th scope="col">Required</th><th scope="col">Allocated</th><th scope="col">Status</th></tr></thead>
+      <tbody>{rows.map(({ label, required, allocated, status }) => (
+        <tr key={label}><th scope="row">{label}</th><td>{required}</td><td>{allocated}</td><td>{status}</td></tr>
       ))}</tbody>
     </table>
   ) : <p key={phase}>Phase {phase}: No hardware planned.</p>)}</>;
