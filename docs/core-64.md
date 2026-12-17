@@ -1,4 +1,19 @@
-# CORE 64: quote coverage and physical fit
+# CORE: revised 32-node design
+
+The revised storage-free layout uses 32 Supermicro HGX B300 systems (256 GPUs), four compute racks and two network racks. Boot and local NVMe drives remain; no VAST system, dedicated storage fabric or storage installation is required. Four front-end switches require 16 cords, all in pricing scope.
+
+Each of the A and B feeds requires 12 horizontal 2U compute PDUs, eight rear 0U compute PDUs and six network PDUs: **26 per feed, 52 total**. At 208 V three-phase, 100 A and 80% continuous load, each network PDU supplies about 28.8 kW; three per rack per feed provide 86.5 kW against 60 kW demand. Custom allowances are estimates, not supplier quotes. Do not credit 60 A substitutes or unconfirmed package allocations. Use the active BOM for current pricing and coverage.
+
+RFS remains February 1, 2027. At $5/GPU-hour the revised deployment earns $1,280/hour ($934,400 per 730-hour month); prepayment remains 30% of contract value.
+
+The priced subtotal is **$24,434,125.54**, including $20,880,000 compute, $319,800 for 52 custom PDU allowances ($6,150 each), and $164.80 for 16 switch cords. Check cord bundle overlap before ordering. Open items: one console, integration, configuration, freight and optional spares. These are not included in the subtotal.
+
+The fabric uses six switches, 48 switch cords, 256 node optics, 384 switch optics and 512 fiber runs. Four front-end switches remain. Host-facing optics scale with the node count; WAN endpoints, two routers, two firewalls, six management servers and two fabric managers remain fixed. OOB uses ten switches. All six cabinets and four CDUs are allocated.
+
+## Historical CORE 64: quote coverage and physical fit
+
+The following figures apply only to the previous 64-node design.
+
 
 CORE models 64 [Supermicro SYS-422GS-NB3RT-LCC systems](https://www.supermicro.com/en/products/system/gpu/4u/sys-422gs-nb3rt-lcc), each with eight HGX B300 GPUs (512 total). The 4U direct liquid-cooled platform supports dual Intel Xeon 6700-series processors. Cold plates cool CPUs, GPUs and NVSwitches. The 32 DIMM slots, eight E1.S bays and two M.2 slots are capacities; installed memory, storage and CPU SKUs are unconfirmed.
 

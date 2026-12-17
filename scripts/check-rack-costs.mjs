@@ -94,7 +94,8 @@ assert.ok(!coverage.slots.some(r => r.slot.id === "storage_install"));
 const empty = activeReport({ ...deployment, storage_tb_per_node: 0 }, [phase], quotes, items, legacy);
 const emptyDesign = empty.rack_cabinets[0].design;
 assert.equal(emptyDesign.storageRequirement, undefined);
-assert.deepEqual(emptyDesign.racks, design.racks);
+assert.equal(emptyDesign.racks.length, 6);
+assert.equal(emptyDesign.racks.flatMap(r => r.placements).filter(p => p.model.includes("SYS-422GS")).length, 32);
 assert.equal(empty.bom_total_usd, result.bom_total_usd);
 const other = phasePlan({ ...deployment, name: "Other", configuration: readConfiguration(deployment.configuration), storageTbPerNode: 4 },
   { ...phase, clusterConfig: phase.cluster_config, clusterCopies: 1, configOverrides: {} });

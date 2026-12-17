@@ -10,10 +10,10 @@ function part(id: string, kind: PartKind, label: string, model: string, uStart: 
   return { id, kind, label, model, uStart, uSize, kw, specs: [] };
 }
 
-export function coreCompute(rack: Rack, fullCore: boolean): Rack {
+export function coreCompute(rack: Rack, supermicro: boolean): Rack {
   const nodes = rack.parts.filter(p => p.kind === "gpu").map((p, i): RackPart => ({
     ...p, uStart: 5 + 4 * i,
-    ...(fullCore ? {
+    ...(supermicro ? {
       model: coreDlc.label, uSize: 4,
       specs: [
         ["GPUs", "NVIDIA HGX B300 · 8 GPUs"],
@@ -24,7 +24,7 @@ export function coreCompute(rack: Rack, fullCore: boolean): Rack {
   }));
   return {
     ...rack, usedU: 48, rearPdus,
-    ...(fullCore ? { powerNote: coreDlc.warning } : {}),
+    ...(supermicro ? { powerNote: coreDlc.warning } : {}),
     capacityNote: "48U equipment · no bottom clearance",
     parts: [
       part(`${rack.id}-cdu`, "cdu", "KC0150 CDU", "KC0150", 1, 4),
@@ -67,6 +67,40 @@ export function coreNetwork(index: number): Rack {
 
 // OOB demand is fixed for the cluster; NET-C shares the management network.
 export const coreOob = 10;
+
+/** Revised storage-free CORE: split each HA pair across NET-A/B and protect
+ * the same U01–05 blanking and U43–48 patching as the original elevations. */
+export function revisedCoreNetwork(index: number, shape: { leaves: number; spines: number },
+  counts: { mgmt: number; ufm: number; firewalls: number }): Rack {
+  const id = `n${index + 1}`;
+  const parts = [part(`${id}-reserve`, "reserve", "Reserved / blanking", "Blanking", 1, 5)];
+  let u = 6;
+  function place(kind: PartKind, model: string, quantity: number, size: number, kw: number) {
+    for (let n = index + 1; n <= quantity && u + size <= 43; n += 2) {
+      parts.push(part(`${kind}-${n}`, kind, `${model} ${n}`, model, u, size, kw));
+      u += size;
+    }
+  }
+  const sw = FABRICS.infiniband.compute;
+  place("leaf", sw.model, shape.leaves, sw.uSize, sw.kw);
+  place("spine", sw.model, shape.spines, sw.uSize, sw.kw);
+  place("inBand", "SN5610", 4, 2, SUPPORT.storageSwitch.kw);
+  place("oob", SUPPORT.oob.model, coreOob, 1, SUPPORT.oob.kw);
+  place("edge", "MSN4700", 2, SUPPORT.edge.uSize, SUPPORT.edge.kw);
+  place("firewall", "FG-3000G", counts.firewalls, SUPPORT.firewall.uSize, SUPPORT.firewall.kw);
+  place("ufm", "R7725 UFM", counts.ufm, 2, SUPPORT.ufm.kw);
+  place("console", "Serial console", 1, 1, 0);
+  place("mgmt", "R7725 management server", counts.mgmt, 2, SUPPORT.mgmt.kw);
+  parts.push(part(`${id}-patch`, "patching", "Patching / cable management", "Cable management", 43, 6));
+  const usedU = u - 6;
+  return {
+    id, name: index ? "NET-B" : "NET-A", kind: "network", uHeight: 48, usedU,
+    capacityNote: `${usedU}U equipment + 11U patching / reserve · ${43 - u}U free`,
+    powerNote: `${networkTargetKw} kW design target per independent A or B path`,
+    row: 0, slot: 0, x: 0, z: 0, facing: 1, feeds: 2, pdusPerFeed: 0,
+    parts, kw: parts.reduce((sum, p) => sum + p.kw, 0),
+  };
+}
 
 export function coreExpansion(counts: { ufm: number; firewalls: number; nas: number; mgmt: number }, storageSwitches: number): Rack {
   const parts: RackPart[] = [];
@@ -119,7 +153,7 @@ export function coreFit(network: Rack[], demand: {
   ].filter(item => item.quantity > 0);
   const shortfallU = unplaced.reduce((n, item) => n + item.quantity * item.unitU, 0);
   const requiredU = equipmentU + shortfallU;
-  const summary = `NET-A/B/C: ${equipmentU}U equipment + ${reservedU}U patching and reserve + ${freeU}U free of ${availableU}U. ` +
+  const summary = `NET-A/B${network.length === 3 ? "/C" : ""}: ${equipmentU}U equipment + ${reservedU}U patching and reserve + ${freeU}U free of ${availableU}U. ` +
     (shortfallU ? `${shortfallU}U unplaced: ${unplaced.map(i => `${i.quantity} × ${i.label} (${i.unitU}U each)`).join(", ")}.` : "All equipment placed.");
   return { availableU, equipmentU, reservedU, freeU, requiredU, shortfallU, unplaced, summary };
 }

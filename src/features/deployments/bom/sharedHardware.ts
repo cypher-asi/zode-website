@@ -1,5 +1,5 @@
 import { phaseCoverage, STATUS_LABELS, type SlotCoverage } from "./coverage";
-import { phasePlan } from "./phase";
+import { phasePlan, type PhasePlan } from "./phase";
 import type { BomLine } from "./types";
 import type { Deployment } from "@/features/deployments/types";
 
@@ -14,6 +14,19 @@ const publicSlots = new Set([
   "spare_nodes", "spare_optics",
 ]);
 
+export function isRevisedCore({ cluster }: PhasePlan): boolean {
+  const c = cluster?.config;
+  return c?.layout === "core" && c.nodes === 32 && c.storagePerNode === 0;
+}
+
+// Design requirements only. Coverage and costs come from the active allocations.
+export const revisedCoreFacts = [
+  { label: "Rack layout", value: "32 Supermicro systems (256 GPUs) in four compute racks and two network racks. Onboard drives only; no external storage." },
+  { label: "Per feed", value: "26 PDUs at 100 A, 208 V: 12 horizontal 2U and eight rear 0U compute PDUs, plus six network PDUs. A and B require 52 total." },
+  { label: "Network power", value: "Three 100 A, 208 V three-phase PDUs per rack per feed provide 86.5 kW at 80% continuous load for a 60 kW target." },
+  { label: "Front-end power", value: "Four front-end switches require 16 power cords." },
+];
+
 export function excludedFromPricing(core64: boolean, row: SlotCoverage): boolean {
   return core64 && row.slot.id === "storage_switch_power_cord" && row.lines.length === 0;
 }
@@ -25,13 +38,16 @@ function quantity(value: number, lot: boolean) {
 
 export function sharedHardware(deployment: Deployment, lines: readonly BomLine[]) {
   return deployment.phases.map((phase, index) => {
-    const { sizing, config } = phasePlan(deployment, phase);
+    const plan = phasePlan(deployment, phase);
+    const { sizing, config } = plan;
+    const revised = isRevisedCore(plan);
     const core64 = config.layout === "core" && sizing.nodes === 64;
     const { slots } = phaseCoverage(sizing, config, lines.filter((line) => line.phaseId === phase.id));
     return {
       phase: index + 1,
       rows: slots.filter(({ slot }) => publicSlots.has(slot.id)).map((row) => ({
-        label: row.slot.label,
+        label: revised && ["rack_pdu_a", "rack_pdu_b"].includes(row.slot.id)
+          ? `${row.label} (100 A, 208 V)` : revised ? row.label : row.slot.label,
         required: quantity(row.required, row.slot.unit === "lot"),
         allocated: quantity(row.filled, row.slot.unit === "lot"),
         status: excludedFromPricing(core64, row) ? "Excluded from pricing" : STATUS_LABELS[row.status],

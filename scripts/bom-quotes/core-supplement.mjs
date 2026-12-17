@@ -1,4 +1,4 @@
-import { CORE_ID } from './core-upgrade.mjs';
+import { CORE_ID, CORE32_MARKER } from './core-upgrade.mjs';
 import { SUPERMICRO } from './supermicro.mjs';
 
 // Only use the mapped detail rows. The summary and alternative packages
@@ -27,6 +27,7 @@ export async function supplementCore(sql, coreId) {
   const [target] = await sql`with target as (
     select d.id, p.id phase_id from deployments d join deployment_phases p on p.deployment_id = d.id
     where d.id = ${coreId} and d.platform = 'b300' and d.nodes = 64 and p.nodes = 64
+      and not exists (select 1 from deployment_quotes where deployment_id = d.id and seed_key = ${CORE32_MARKER})
       and p.platform = 'b300' and p.cluster_copies = 1
       and not exists (select 1 from deployment_phases x where x.deployment_id = d.id and x.id <> p.id)
       and exists (select 1 from deployment_quotes q where q.deployment_id = d.id and q.seed_key = ${SUPERMICRO.seed_key})

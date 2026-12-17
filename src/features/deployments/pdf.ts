@@ -34,6 +34,7 @@ import {
 } from "./format";
 import { valueLabel, type ConfigKey } from "./config/catalog";
 import { phasePlan } from "./bom/phase";
+import { isRevisedCore, revisedCoreFacts } from "./bom/sharedHardware";
 import { storageFact } from "./bom/storageReport";
 import { fieldsFor, resolveConfig } from "./config/resolve";
 import { scheduleOf } from "./schedule";
@@ -553,6 +554,7 @@ export async function renderDeploymentPdf(
     w.facts("48U rack requirements", [
       ...plans.flatMap((plan, i) => {
         const phase = d.phases[i];
+        if (isRevisedCore(plan)) return revisedCoreFacts.map(fact => ({ ...fact, wide: true }));
         const value = storageFact(plan, phase.id, audience, pricedStorage);
         const label = plans.length === 1 ? "Shared storage" : `Phase ${i + 1} storage`;
         const expansion = plan.model?.racks.find(r => r.name === "NET-C");
@@ -569,9 +571,11 @@ export async function renderDeploymentPdf(
           ] : []),
         ];
       }),
-      { label: `${d.nodes / config.density} compute`, value: "U01-04 KC0150, U05-36 nodes, U37-48 PDUs; 4 rear 0U PDUs", wide: true },
-      { label: "NET-A / NET-B", value: "37U equipment + 11U patching/reserve; U43-48 cable management", wide: true },
-      { label: "Per network rack", value: "60 kW target per path; NET-A/B each budgeted at 50.45 kW", wide: true },
+      ...(!plans.some(isRevisedCore) ? [
+        { label: `${d.nodes / config.density} compute`, value: "U01-04 KC0150, U05-36 nodes, U37-48 PDUs; 4 rear 0U PDUs", wide: true },
+        { label: "NET-A / NET-B", value: "37U equipment + 11U patching/reserve; U43-48 cable management", wide: true },
+        { label: "Per network rack", value: "60 kW target per path; NET-A/B each budgeted at 50.45 kW", wide: true },
+      ] : []),
     ]);
   }
   w.rollout(d, today);
