@@ -30,6 +30,7 @@ const line = {
 };
 const trusted = "SYS-422GS-NB3RT-LCC";
 const lines = [
+  { ...line, slotId: "frontend_optics", quantity: 128 },
   { ...line, partNumber: trusted, quantity: 1 },
   { ...line, partNumber: "NET-45000-PER-NODE", quantity: 2 },
   { ...line, partNumber: `${trusted}-EXTRA`, quantity: 4 },
@@ -43,9 +44,11 @@ const sheets = publicSheets(deployment, lines);
 assert.deepEqual(lines, original);
 const forbidden = /45000|HGX-123|LCC-EXTRA|PRIVATE|987654|42\.81|31\.27|price|pricing|deposit|unitUsd|quoteItemId|<f[ >]/i;
 assert.doesNotMatch(JSON.stringify(sheets), forbidden);
-assert.equal(sheets.length, 2);
-assert.deepEqual(sheets[1].rows.map(([phase, , part, qty]) => [phase, part, qty]), [
-  [1, trusted, 1], [1, "", 2], [1, "", 4], [1, "", 9], [1, "", 3], [1, "", 5], [2, "", 11],
+assert.deepEqual(sheets.map(sheet => sheet.name), ["BOM items", "Coverage"]);
+assert.deepEqual(sheets[0].columns, ["Phase", "Hardware", "Part number", "Units"]);
+assert.equal(sheets[1].rows.find(row => row[1] === "Front-end optics and fiber")[3], "1 lot");
+assert.deepEqual(sheets[0].rows.map(([phase, , part, qty]) => [phase, part, qty]), [
+  [1, trusted, 1], [1, "", 2], [1, "", 4], [1, "", 9], [1, "", 3], [1, "", 5], [1, "", 128], [2, "", 11],
 ]);
 assert.ok(publicSheets({ ...deployment, phases: [] }, []).every(sheet => !sheet.rows.length));
 const bytes = workbook(sheets);
