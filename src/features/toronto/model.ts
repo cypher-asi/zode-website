@@ -6,6 +6,8 @@ export interface Scenario {
   advance: number;
   nodeCost: number;
   itPercent: number;
+  mode: "Finance" | "Lease";
+  residualPercent: number | null;
   loanYears: number;
   modelYears: number;
   priceCut: number;
@@ -41,7 +43,13 @@ export function project(s: Scenario) {
   const upfront = monthlyAdvance * s.advanceMonths;
   const loan = Math.max(0, equipment - upfront);
   const months = s.loanYears * 12;
-  const installment = loan / months;
+  const percent = s.residualPercent ?? 0;
+  if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+    throw new RangeError("Residual must be between 0 and 100%.");
+  }
+  const residual = loan * (percent / 100);
+  const installment = (loan - residual) / months;
+  const outstanding = (elapsed: number) => elapsed < months ? residual + installment * (months - elapsed) : 0;
   let cumulative = 0;
   const rows = Array.from({ length: s.modelYears * 12 }, (_, i) => {
     const cuts = i < months ? 0 : 1 + Math.floor((i - months) / 12);
@@ -59,9 +67,12 @@ export function project(s: Scenario) {
     const contingency = (eligible * s.contingency) / 100;
     const opex = eligible + contingency + sla;
     const ebitda = gross - opex;
-    const principal = i < months ? installment : 0;
-    const opening = installment * Math.max(0, months - i);
-    const balance = installment * Math.max(0, months - i - 1);
+    const maturity = i === months - 1;
+    const balloon = maturity && s.mode === "Finance" ? residual : 0;
+    const returned = maturity && s.mode === "Lease" ? residual : 0;
+    const principal = i < months ? installment + balloon : 0;
+    const opening = outstanding(i);
+    const balance = outstanding(i + 1);
     const interest = (opening * s.rate) / 1200;
     const payment = principal + interest;
     const credit = i < 24 ? prepaidRent / 24 : 0;
@@ -86,6 +97,8 @@ export function project(s: Scenario) {
       collections,
       credit,
       opening,
+      balloon,
+      returned,
       principal,
       payment,
       balance,
@@ -95,9 +108,9 @@ export function project(s: Scenario) {
   });
   const revenue: number = total(rows, "gross");
   const profit: number = total(rows, "earnings");
-  const value = profit - equipment;
+  const value: number = profit - (equipment - total(rows, "returned"));
   const roi = equipment ? value / equipment : null;
-  return { rows, nodeWithIT, equipment, upfront, loan, revenue, profit, value, roi };
+  return { rows, nodeWithIT, equipment, upfront, loan, residual, revenue, profit, value, roi };
 }
 
 export type Month = ReturnType<typeof project>["rows"][number];

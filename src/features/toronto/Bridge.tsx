@@ -13,7 +13,7 @@ const sections: Record<string, Metric[]> = {
   ],
   "After interest to cash": ["earnings", "advance", "credit", "principal", "cash", "cumulative"],
   "Customer collections": ["price", "gross", "advance", "collections"],
-  "Debt service": ["opening", "principal", "interest", "payment", "balance"],
+  "Funding": ["opening", "principal", "interest", "payment", "balloon", "returned", "balance"],
 };
 interface Props {
   month: Month;

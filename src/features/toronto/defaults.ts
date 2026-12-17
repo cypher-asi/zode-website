@@ -10,6 +10,8 @@ export const defaults: Scenario = {
   advance: advanceTerms.prepaymentShare * 100,
   nodeCost: 650_000,
   itPercent: DEFAULT_IT_PERCENT,
+  mode: "Finance",
+  residualPercent: null,
   loanYears: 3,
   modelYears: 5,
   priceCut: 0,

@@ -6,7 +6,7 @@ import styles from "./sim.module.css";
 const groups: Record<string, Metric[]> = {
   Revenue: ["price", "gross", "advance", "collections"],
   Expenses: ["opex", "credit", "ebitda", "earnings"],
-  Loan: ["opening", "interest", "principal", "payment", "balance"],
+  Funding: ["opening", "interest", "principal", "payment", "balloon", "returned", "balance"],
   "Net cash": ["cash", "cumulative"],
 };
 
@@ -14,7 +14,7 @@ const scheduleLabels = {
   ...labels,
   interest: "Interest expense",
   principal: "Principal repayment",
-  payment: "Total loan payment",
+  payment: "Total cash payment",
 };
 
 interface Props extends Selection {
