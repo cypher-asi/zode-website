@@ -48,8 +48,10 @@ for (const statement of statements) {
   await sql.query(statement);
 }
 
-const { upgradeCore, applyCoreOffer } = await import("./bom-quotes/core-upgrade.mjs");
+const { CORE_ID, upgradeCore, applyCoreOffer } = await import("./bom-quotes/core-upgrade.mjs");
 await upgradeCore(sql);
 await applyCoreOffer(sql);
+const { supplementCore } = await import("./bom-quotes/core-supplement.mjs");
+await supplementCore(sql, CORE_ID);
 
 console.log(`[migrate] applied ${statements.length} statements to ${new URL(url).hostname}`);

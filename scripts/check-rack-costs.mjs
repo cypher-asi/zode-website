@@ -251,14 +251,27 @@ const [shared] = sharedHardware(publicDeployment, [
 ]);
 assert.deepEqual(sharedHardware({ ...d64, phases: [] }, []), []);
 assert.doesNotMatch(JSON.stringify(shared), /PRIVATE|integration|software|warranty|freight|installation|support|Pegatron|Computacenter/i);
-for (const row of shared.rows) assert.deepEqual(Object.keys(row), ['label', 'required', 'allocated']);
+for (const row of shared.rows) assert.deepEqual(Object.keys(row), ['label', 'required', 'allocated', 'status']);
 for (const [id, required, allocated] of [
   ['gpu_node', 64, 64], ['node_nvme', 512, 384], ['storage_switch_power_cord', 16, 0],
   ['rack_pdu_a', 46, 16], ['rack_pdu_b', 46, 16], ['storage_node', 8, 8],
-  ['cabinet', 11, 0], ['console_server', 1, 0], ['frontend_optics', null, 0], ['wan_optics', null, 0],
+  ['cabinet', 11, 0], ['console_server', 1, 0], ['frontend_optics', '1 lot', 0], ['wan_optics', '1 lot', 0],
 ]) {
   const label = coverage64.slots.find(r => r.slot.id === id).slot.label;
-  assert.deepEqual(shared.rows.find(r => r.label === label), { label, required, allocated });
+  const status = id === 'storage_switch_power_cord' ? 'Excluded from pricing'
+    : !allocated ? 'Missing' : allocated === required ? 'Covered' : 'Short';
+  assert.deepEqual(shared.rows.find(r => r.label === label), { label, required, allocated, status });
+}
+const [withManual] = sharedHardware(publicDeployment, [
+  ...dtoLines, ...['frontend_optics', 'storage_switch_power_cord'].map(slotId => ({
+    ...dtoLines[0], slotId, quantity: 4,
+  })),
+]);
+for (const [id, allocated, status] of [['frontend_optics', '1 lot', 'Covered'], ['storage_switch_power_cord', 4, 'Short']]) {
+  const label = coverage64.slots.find(r => r.slot.id === id).slot.label;
+  const row = withManual.rows.find(r => r.label === label);
+  assert.equal(row.allocated, allocated);
+  assert.equal(row.status, status);
 }
 for (const [slot, expected] of [['gpu_node', /Extrapolated/], ['storage_node', /Confirmed/],
   ['fabric_switch_power_cord', /per cord/], ['rack_pdu_a', /not priced/]]) {
