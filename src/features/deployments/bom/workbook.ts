@@ -21,17 +21,19 @@ function columnName(index: number): string {
 }
 
 // Indices into cellXfs below. Heading fills span explicit blank cells, without merges.
-const style = { plain: 0, header: 1, phase: 2, section: 3, wrapped: 4 } as const;
+const style = { plain: 0, header: 1, phase: 2, section: 3, wrapped: 4, units: 5 } as const;
+// Built-in Excel number format 3 is #,##0.
 const styles = `<styleSheet xmlns="${spreadsheet}">
   <fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
   <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${["FF293747", "FF315E76", "FFDCEAF0"].map(rgb => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`).join("")}</fills>
   <borders count="1"><border/></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="5"><xf xfId="0"/>
+  <cellXfs count="6"><xf xfId="0"/>
     <xf xfId="0" fontId="1" fillId="2" applyFill="1" applyFont="1"/>
     <xf xfId="0" fontId="1" fillId="3" applyFill="1" applyFont="1"/>
     <xf xfId="0" fontId="2" fillId="4" applyFill="1" applyFont="1"/>
     <xf xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+    <xf xfId="0" numFmtId="3" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
   </cellXfs>
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -41,9 +43,10 @@ function worksheet({ columns, rows, headings }: PublicSheet): string {
   const data = [columns, ...rows].map((row, i) => {
     const heading = headings?.[i - 1];
     const rowStyle = i === 0 ? style.header : heading ? style[heading] : itemSheet ? style.wrapped : style.plain;
-    const cells = columns.map((_, j) => {
+    const cells = columns.map((column, j) => {
       const value = row[j] ?? "";
-      const attrs = `r="${columnName(j)}${i + 1}" s="${rowStyle}"`;
+      const cellStyle = rowStyle === style.wrapped && column === "Units" && typeof value === "number" ? style.units : rowStyle;
+      const attrs = `r="${columnName(j)}${i + 1}" s="${cellStyle}"`;
       // Inline strings keep identifiers (including leading zeroes) literal, never formulas.
       return typeof value === "number"
         ? `<c ${attrs}><v>${value}</v></c>`

@@ -34,7 +34,7 @@ const line = {
 };
 const trusted = "SYS-422GS-NB3RT-LCC";
 const lines = [
-  { ...line, slotId: "frontend_optics", quantity: 128 },
+  { ...line, slotId: "frontend_optics", quantity: 1000 },
   { ...line, partNumber: trusted, quantity: 1 },
   { ...line, partNumber: "NET-45000-PER-NODE", quantity: 2 },
   { ...line, partNumber: `${trusted}-EXTRA`, quantity: 4 },
@@ -53,7 +53,7 @@ const [items, coverage] = sheets;
 assert.deepEqual(items.columns, ["Hardware", "Design specification", "Allocation", "Verified part", "Units"]);
 assert.equal(coverage.rows.find(row => row[1] === "Front-end optics and fiber")[3], "1 lot");
 const allocations = items.rows.filter(row => typeof row[4] === "number");
-assert.deepEqual(allocations.map(row => row[4]), [1, 2, 4, 9, 3, 5, 128, 11]);
+assert.deepEqual(allocations.map(row => row[4]), [1, 2, 4, 9, 3, 5, 1000, 11]);
 assert.deepEqual(allocations.map(row => row[3]).filter(Boolean), [coreDlc.label]);
 assert.equal(new Set(allocations.slice(0, 5).map(row => row[2])).size, 5);
 assert.ok(items.rows.some(row => row[2] === "Not allocated" && row[4] === ""));
@@ -77,10 +77,49 @@ for (const [index, source] of deployment.phases.entries()) {
 assert.deepEqual(items.rows.map(([label, spec], i) => [items.headings[i], label, spec]), expected);
 assert.ok(publicSheets({ ...deployment, phases: [] }, []).every(sheet => !sheet.rows.length));
 const bytes = workbook(sheets);
-for (const file of Object.values(unzipSync(bytes))) assert.doesNotMatch(strFromU8(file), forbidden);
+const files = unzipSync(bytes);
+for (const file of Object.values(files)) assert.doesNotMatch(strFromU8(file), forbidden);
+// Follow the Units cell's style reference: grouping is display-only, not part of the value.
+const unitsRow = items.rows.findIndex(row => row[4] === 1000) + 2;
+const itemXml = strFromU8(files["xl/worksheets/sheet1.xml"]);
+const quantityCell = itemXml.match(new RegExp(`<c r="E${unitsRow}" s="(\\d+)"><v>1000</v></c>`));
+assert.ok(quantityCell, "Units must be stored as the number 1000");
+const cellXfs = strFromU8(files["xl/styles.xml"]).match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/)[1];
+const quantityStyle = cellXfs.match(/<xf\b[^>]*>/g)[Number(quantityCell[1])];
+assert.match(quantityStyle, /\bnumFmtId="3"/, "Units must use Excel's built-in #,##0 format");
+assert.match(quantityStyle, /\bapplyNumberFormat="1"/);
 const parsed = Workbook.open(bytes);
 assert.deepEqual(parsed.sheets.map(sheet => sheet.name), sheets.map(sheet => sheet.name));
 for (const [index, sheet] of sheets.entries()) {
-  assert.deepEqual(parsed.readSheet(index).cells, [sheet.columns, ...sheet.rows].flat().map(String));
+  // The parser returns display text, so only numeric Units should gain grouping.
+  const expectedCells = [sheet.columns, ...sheet.rows].flatMap(row => row.map((value, column) =>
+    sheet.columns[column] === "Units" && typeof value === "number" ? value.toLocaleString("en-US") : String(value)));
+  assert.deepEqual(parsed.readSheet(index).cells, expectedCells);
 }
 console.log("Shared worksheet privacy, access and Excel round-trip checked.");
+
+// The control plane and UFM share a chassis, not a configuration.
+const { COMPUTACENTER_64 } = await import("./bom-quotes/computacenter.mjs");
+const { itemsOf } = await import("./bom-quotes/allocate.mjs");
+const quoted = itemsOf(COMPUTACENTER_64, 64).map(item => ({ ...item, quoteId: secret, notes: secret }));
+const server = quoted.find(item => item.fills.mgmt_server);
+const ufm = quoted.find(item => item.description.includes("(UFM appliance)"));
+const management = { ...line, slotId: "mgmt_server", quoteItemId: server.id, quantity: server.quantity,
+  description: server.description, manufacturer: server.manufacturer, partNumber: server.partNumber };
+const managementSheets = publicSheets(deployment, [management], quoted);
+const node = managementSheets[0].rows.find(row => row[4] === 6);
+assert.equal(node[3], "Dell PowerEdge R7725 (per node) · 2 × AMD EPYC 9255 (24 cores each, 48 cores total) · " +
+  "512 GB RAM (8 × 64 GB dual-rank RDIMMs, 6,400 MT/s) · 2 × 3.2 TB E3.S Gen5 NVMe · " +
+  "BOSS-N1 boot: 2 × 960 GB M.2 (RAID 1) · Broadcom 57412 dual-port 10GbE BASE-T · " +
+  "NVIDIA BlueField-3 dual-port 200GbE/NDR200 DPU");
+const privateData = /PRIVATE|987654|210-BNMV|338-CRRV|9135|unitUsd|price|cost/i;
+assert.doesNotMatch(JSON.stringify(managementSheets), privateData);
+const exported = workbook(managementSheets);
+for (const file of Object.values(unzipSync(exported))) assert.doesNotMatch(strFromU8(file), privateData);
+assert.ok(Workbook.open(exported).readSheet(0).cells.includes(node[3]));
+for (const quoteItemId of [null, ufm.id]) {
+  assert.doesNotMatch(JSON.stringify(publicSheets(deployment, [{ ...management, quoteItemId }], quoted)), /R7725|9255/);
+}
+const missing = quoted.filter(item => item.partNumber !== "370-BCCZ" || item.quantity !== 48);
+assert.doesNotMatch(JSON.stringify(publicSheets(deployment, [management], missing)), /512 GB RAM/);
+console.log("Verified per-node management hardware, Excel parity and quote isolation.");
