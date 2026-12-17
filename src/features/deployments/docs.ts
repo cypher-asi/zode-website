@@ -19,10 +19,11 @@ export const publicDocFileName = (doc: DeploymentDoc) => `ZODE - Deployment ${do
 /** The route chooses the audience after its access check; requests only select disposition. */
 export async function docPdfResponse(
   request: Request, d: Deployment, doc: DeploymentDoc, audience: DocumentAudience = "team",
+  teaserVendor?: string,
 ): Promise<Response> {
   const bytes =
     doc === "teaser"
-      ? await renderTeaserPdf(teaserOf(d, audience), todayIso())
+      ? await renderTeaserPdf(teaserOf(d, audience, teaserVendor), todayIso())
       : await renderPresentationPdf(presentationOf(d, audience), todayIso());
   const download = new URL(request.url).searchParams.has("download");
   const headers = fileHeaders("application/pdf", contentDisposition(download ? "attachment" : "inline", audience === "public" ? publicDocFileName(doc) : docFileName(d, doc)));
