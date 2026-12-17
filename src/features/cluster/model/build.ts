@@ -1,6 +1,6 @@
 import { coreDlc } from "./coreDlc";
 import { isCoreLayout } from "./core";
-import { coreCompute, coreExpansion, coreOob, coreNetwork, coreFit, networkTargetKw } from "./coreRacks";
+import { coreCompute, coreExpansion, coreOob, coreNetwork, revisedCoreNetwork, coreFit, networkTargetKw } from "./coreRacks";
 import {
   FABRICS,
   GPUS_PER_NODE,
@@ -411,28 +411,29 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
   const fabric = FABRICS[config.fabric];
   const shape = fabricShape(config.nodes * RAILS, platform.railGbps, fabric.compute.ports, config.oversubscription);
   const core = isCoreLayout(config);
-  if (core) {
+  const revisedCore = core && config.nodes === 32 && config.storagePerNode === 0;
+  if (core && !revisedCore) {
     shape.leaves = 8;
     shape.spines = 4;
   }
   const storageTb = config.nodes * config.storagePerNode;
   const fullCore = core && config.nodes === 64;
-  const nas = options.storageNodes ?? (storageTb ? Math.max(fullCore ? 8 : 2, Math.ceil(storageTb / (fullCore ? 100 : SUPPORT.nas.usableTb))) : 0);
+  const nas = revisedCore ? 0 : options.storageNodes ?? (storageTb ? Math.max(fullCore ? 8 : 2, Math.ceil(storageTb / (fullCore ? 100 : SUPPORT.nas.usableTb))) : 0);
   const counts: Counts = {
     nas,
-    mgmt: options.mgmtServers ?? (fullCore ? 6 : mgmtServersFor(config.nodes)),
-    ufm: options.fabricManagers ?? (fabric.fabricManager ? 2 : 0),
-    firewalls: options.firewalls ?? 2,
+    mgmt: revisedCore ? Math.max(6, options.mgmtServers ?? 0) : options.mgmtServers ?? (fullCore ? 6 : mgmtServersFor(config.nodes)),
+    ufm: revisedCore ? 2 : options.fabricManagers ?? (fabric.fabricManager ? 2 : 0),
+    firewalls: revisedCore ? 2 : options.firewalls ?? 2,
   };
 
   const computeCount = Math.ceil(config.nodes / config.density);
   const compute = Array.from({ length: computeCount }, (_, i) =>
     computeRack(config, i, i * config.density, Math.min(config.density, config.nodes - i * config.density)),
   );
-  const network = core ? [coreNetwork(0), coreNetwork(1)] : networkRacks(config, shape, computeCount, counts);
-  const storageSwitches = storageSwitchesFor(config.nodes + nas * 4 + counts.mgmt);
+  const network = revisedCore ? [0, 1].map(i => revisedCoreNetwork(i, shape, counts)) : core ? [coreNetwork(0), coreNetwork(1)] : networkRacks(config, shape, computeCount, counts);
+  const storageSwitches = revisedCore ? 0 : storageSwitchesFor(config.nodes + nas * 4 + counts.mgmt);
   if (fullCore) network.push(coreExpansion(counts, storageSwitches));
-  const { racks, rows } = layout(config, core ? compute.map(rack => coreCompute(rack, fullCore)) : compute, network);
+  const { racks, rows } = layout(config, core ? compute.map(rack => coreCompute(rack, fullCore || revisedCore)) : compute, network);
   const pdu = options.pdu ?? DEFAULT_PDU;
   const dualFeed = core || (options.dualFeed ?? true);
   for (const rack of racks) {
@@ -440,7 +441,9 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
     const feedKw = core ? Math.max(networkTargetKw, rack.kw) : rack.kw;
     // CORE64 network cabinets use 17.3 kW units on both independent feeds.
     const rackPdu = fullCore && rack.kind === "network" ? "208v_60a" : pdu;
-    rack.pdusPerFeed = core && rack.kind === "compute" ? 5 : pdusPerFeed(feedKw, cords, rackPdu, dualFeed);
+    rack.pdusPerFeed = core && rack.kind === "compute" ? 5
+      : revisedCore ? Math.ceil(feedKw / (Math.sqrt(3) * 208 * 100 * 0.8 / 1000))
+      : pdusPerFeed(feedKw, cords, rackPdu, dualFeed);
     rack.feeds = dualFeed ? 2 : 1;
   }
   const feedPdus = racks.reduce((sum, r) => sum + r.pdusPerFeed, 0);
@@ -493,7 +496,7 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
   });
   const speed = `${platform.railGbps}G`;
   const allParts: PartsRow[] = [
-    row("gpu", fullCore ? coreDlc.label : platform.label, `${gpus.toLocaleString("en-US")} GPUs`),
+    row("gpu", fullCore || revisedCore ? coreDlc.label : platform.label, `${gpus.toLocaleString("en-US")} GPUs`),
     row("leaf", fabric.compute.model, `${fabric.label}, ${speed}`),
     row("spine", fabric.compute.model, `${fabric.label}, ${speed}`),
     row("storageSwitch", core ? "SN5610" : SUPPORT.storageSwitch.model, "400G"),
@@ -554,7 +557,7 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
     uplinks,
     trayY,
     parts,
-    networkFit: fullCore ? coreFit(network, {
+    networkFit: fullCore || revisedCore ? coreFit(network, {
       ...counts, oob: coreOob, storageSwitches,
     }) : undefined,
     stats: {

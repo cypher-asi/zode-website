@@ -7,6 +7,7 @@ import { QUOTES } from './index.mjs';
 import { coreHardware, itemsOf, linesOf } from './allocate.mjs';
 import { isRetiredSlot } from '../../src/features/deployments/bom/retiredSlots.ts';
 
+export const CORE32_MARKER = 'core:32-dlc-v1';
 export const CORE_ID = '78ee53be-95d8-42f4-9424-f673a3770f9b';
 
 // Match the previous seed text, not arbitrary text containing pricing terminology.
@@ -127,7 +128,8 @@ export async function coreBom(upgrade, quotes, items, lines) {
 }
 
 export async function upgradeCore(sql) {
-  const [d] = await sql`select * from deployments where id = ${CORE_ID} and nodes in (32, 64)`;
+  const [d] = await sql`select * from deployments where id = ${CORE_ID} and nodes in (32, 64)
+    and not exists (select 1 from deployment_quotes where deployment_id = ${CORE_ID} and seed_key = ${CORE32_MARKER})`;
   if (!d) return;
   const phases = await sql`select * from deployment_phases where deployment_id = ${CORE_ID}`;
   const upgrade = d.nodes === 64 ? await expansionUpgrade(d, phases) : await coreUpgrade(d, phases);
@@ -143,6 +145,7 @@ export async function upgradeCore(sql) {
   await sql`with upgraded as (
     update deployments set nodes = 64, name = ${deployment.name}
     where id = ${CORE_ID} and nodes = ${d.nodes} and name = ${d.name}
+      and not exists (select 1 from deployment_quotes where deployment_id = ${CORE_ID} and seed_key = ${CORE32_MARKER})
       and exists (select 1 from deployment_phases where id = ${phase.id} and nodes = ${d.nodes}
         and mw is not distinct from ${phases[0].mw}::numeric)
     returning id
@@ -178,6 +181,7 @@ export async function applyCoreOffer(sql) {
     select d.id, p.id phase_id, coalesce(p.term_months, d.term_months) months
     from deployments d join deployment_phases p on p.deployment_id = d.id
     where d.id = ${CORE_ID} and d.nodes = 64 and d.platform = 'b300'
+      and not exists (select 1 from deployment_quotes where deployment_id = d.id and seed_key = ${CORE32_MARKER})
       and p.nodes = 64 and p.platform = 'b300' and p.cluster_copies = 1
       and not exists (select 1 from deployment_phases other where other.deployment_id = d.id and other.id <> p.id)
   ), legacy as (

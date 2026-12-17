@@ -5,6 +5,7 @@ import type { BomLine, Quote, QuoteItem } from "./types";
 export function priceBasis(line: BomLine, item?: QuoteItem, quote?: Quote): string | null {
   const { unitUsd, slotId } = line;
   if (!item || !quote) return unitUsd === null ? "Unpriced" : null;
+  if (quote.vendor === "Planning allowances" && quote.reference === "CORE 32 DLC" && unitUsd !== null) return "Budget estimate";
   const peg = quote.vendor === "Pegatron" && quote.reference === "260903/1227";
   if (unitUsd === null) {
     if (quote.vendor === "Supermicro" && quote.reference?.startsWith(coreDlc.sku)) return slotId === "gpu_node" ? "Unpriced" : "Included in server";

@@ -9,7 +9,9 @@ const { readConfiguration, readOverrides } = await import("../../src/features/de
 
 const { phaseCoverage } = await import("../../src/features/deployments/bom/coverage.ts");
 
-function slotCoverage(sizing, config, allocated) {
+const { isRevisedCore, revisedCoreFacts } = await import("../../src/features/deployments/bom/sharedHardware.ts");
+
+function slotCoverage(sizing, config, allocated, core64) {
   const lines = allocated.map((line) => ({
     slotId: line.slot_id, quantity: Number(line.quantity),
     unitUsd: line.unit_usd == null ? null : Number(line.unit_usd),
@@ -18,7 +20,7 @@ function slotCoverage(sizing, config, allocated) {
     slot_id: row.slot.id, unit: row.slot.unit, status: row.status,
     required: row.required, allocated: row.slot.unit === "lot" ? Number(row.filled > 0) : row.filled,
     usd: row.lines.some((line) => line.unitUsd !== null) ? Math.round(row.usd * 100) / 100 : null,
-    ...(row.slot.id === "storage_switch_power_cord" && row.status === "missing" ? { excluded_from_pricing: true } : {}),
+    ...(core64 && row.slot.id === "storage_switch_power_cord" && row.status === "missing" ? { excluded_from_pricing: true } : {}),
   }));
 }
 
@@ -41,7 +43,8 @@ export function activeReport(deployment, phases, quotes, items, lines) {
     });
     const { sizing, config, model } = plan;
     const core64 = config.layout === "core" && sizing.nodes === 64;
-    const servers = core64
+    const revised = isRevisedCore(plan);
+    const servers = core64 || revised
       ? allocated.filter(l => l.part_number === coreDlc.sku && l.slot_id === "gpu_node") : [];
     const pricedNodes = pricedStorageByPhase(allocated.map(l => ({
       phaseId: l.phase_id, slotId: l.slot_id, quantity: l.quantity, unitUsd: l.unit_usd,
@@ -52,7 +55,9 @@ export function activeReport(deployment, phases, quotes, items, lines) {
       ...(config.layout === "core" ? {
         design: {
           rackU: config.rackU,
-          ...(model.networkFit ? { networkFit: model.networkFit, nodes: sizing.nodes, gpus: sizing.gpus, itKw: sizing.itKw } : {}),
+          ...(revised || model.networkFit ? { nodes: sizing.nodes, gpus: sizing.gpus, itKw: sizing.itKw } : {}),
+          ...(model.networkFit ? { networkFit: model.networkFit } : {}),
+          ...(revised ? { pdusPerFeed: sizing.feedPdus, requirements: revisedCoreFacts } : {}),
           ...(sizing.requiredStorageNodes ? { storageRequirement: storageRequirement(plan, pricedNodes) } : {}),
           racks: model.racks.map((r) => ({
           name: r.name, equipmentU: r.usedU, capacity: r.capacityNote, modeledKw: r.kw, powerBasis: r.powerNote,
@@ -60,8 +65,8 @@ export function activeReport(deployment, phases, quotes, items, lines) {
           placements: r.parts.map(({ label, model, uStart, uSize }) => ({ label, model, uStart, uSize })),
         })) },
       } : {}),
+      ...(core64 || revised ? { slot_coverage: slotCoverage(sizing, config, allocated, core64) } : {}),
       ...(core64 ? {
-        slot_coverage: slotCoverage(sizing, config, allocated),
         technical_notes: [
           "The 14.3 kW planned load per node exceeds the 12 kW redundant PSU capacity at 208 V. Verify failover capacity.",
           "The BOM plans ten cords per node, but the server has four power supplies. Confirm cord quantities and feed connections.",

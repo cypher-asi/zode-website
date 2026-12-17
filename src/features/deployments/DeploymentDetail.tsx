@@ -175,7 +175,7 @@ export function DeploymentDetail({ deployment: d, today }: { deployment: Deploym
 
       <Facts title="Platform">
         <Fact label="Platform">{platformSummary(totals.byPlatform)}</Fact>
-        {config.layout === "core" && d.nodes === 64 && d.platform === "b300" && (
+        {config.layout === "core" && (d.nodes === 64 || (d.nodes === 32 && config.storageTbPerNode === 0)) && d.platform === "b300" && (
           <Fact label="Planned server">
             <a className={styles.link} href={coreDlc.url}>{coreDlc.label}</a>
           </Fact>
