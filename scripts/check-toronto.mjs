@@ -6,6 +6,7 @@ import { NODE_HOURS, operatingCosts, project, total } from "../src/features/toro
 const hooks = registerHooks({
   resolve(id, context, next) {
     // Native Node needs the extension on the defaults module's model import.
+    if (id === "@/lib/compute-terms") return next("../../lib/compute-terms.ts", context);
     if (id === "./model") return next("./model.ts", context);
     return id === "server-only"
       ? { url: "data:text/javascript,", shortCircuit: true }
@@ -28,6 +29,7 @@ delete legacy.itPercent;
 assert.deepEqual(project(legacy), baseline);
 close(upfront, 26910720);
 close(loan, 22_177_280);
+const firstOpex = (140000 + 68328 + 10833.33 + 1227200 / 12) * 1.03 + 18688;
 const firstInterest = 277_216;
 close(revenue, 1868800 * 60);
 close(profit, revenue - total(rows, "opex") - total(rows, "interest"));
@@ -43,40 +45,25 @@ assert.equal(rows[0].month, "Apr 2027");
 assert.equal(rows.at(-1).month, "Mar 2032");
 for (const [key, value] of Object.entries({
   gross: 1868800,
-  opex: 340557.4998,
-  ebitda: 1528242.5002,
+  opex: firstOpex,
+  ebitda: 1868800 - firstOpex,
   interest: firstInterest,
   principal: loan / 36,
   payment: loan / 36 + firstInterest,
   collections: 1308160,
-  cash: 1308160 - 340557.4998 + 927680 / 24 - loan / 36 - firstInterest,
+  cash: 1308160 - firstOpex + 927680 / 24 - loan / 36 - firstInterest,
 }))
   close(rows[0][key], value);
 close(rows[8].rent, 140000);
 close(rows[9].rent, 144200);
 close(rows[21].power, 68328 * 1.03 ** 2);
 close(rows[21].software, 10833.33 * 1.03 ** 2);
-close(rows[21].insurance, 0);
-close(rows[21].support, 0);
-close(rows[21].unallocated, 93333.33);
-assert.throws(() => project({ ...defaults, insurance: 30000, support: 63333.34 }), RangeError);
-assert.throws(() => project({ ...defaults, insurance: -1 }), RangeError);
-for (const [insurance, support, remainder] of [[30000, 40000, 23333.33], [30000, 63333.33, 0]]) {
-  const split = project({ ...defaults, nodes: 32, insurance, support });
-  close(split.profit, profit / 2);
-  const years = Object.values(Object.groupBy(split.rows, (row) => row.month.slice(-4)));
-  for (const period of [...split.rows.map((row) => [row]), ...years]) {
-    close(total(period, "insurance"), insurance * period.length / 2);
-    close(total(period, "support"), support * period.length / 2);
-    close(total(period, "unallocated"), remainder * period.length / 2);
-    close(operatingCosts.reduce((sum, key) => sum + total(period, key), 0), total(period, "opex"));
-  }
-  split.rows.forEach((row, i) => {
-    close(row.opex, rows[i].opex / 2);
-    close(row.contingency, rows[i].contingency / 2);
-  });
+for (const [insuranceRate, supportRate] of [[0, 0], [1, 0], [0, 3]]) {
+  const row = project({ ...defaults, insuranceRate, supportRate }).rows[0];
+  close(row.insurance, equipment * insuranceRate / 1200);
+  close(row.support, equipment * supportRate / 1200);
+  close(row.opex, firstOpex + (row.insurance + row.support - 1227200 / 12) * 1.03);
 }
-close(project({ ...defaults, insuranceSupportQuote: 0 }).rows[0].opex, rows[0].opex - 93333.33 * 1.03);
 close(rows[23].credit, 927680 / 24);
 close(rows[24].credit, 0);
 close(total(rows, "credit"), 927680);
@@ -87,6 +74,20 @@ close(total(rows, "cash"), total(rows, "cumulative"));
 for (const r of rows) {
   close(r.cash, r.earnings - r.advance + r.credit - r.principal);
   close(r.opening - r.balance, r.principal);
+}
+for (const [nodes, gross, monthly] of [[64, 2336000, 700800], [64, 1168000, 350400], [32, 1168000, 350400]]) {
+  const scenario = { ...defaults, nodes, price: gross / (nodes * NODE_HOURS) };
+  const contract = project(scenario);
+  close(contract.upfront, monthly * 48);
+  close(total(contract.rows, "advance"), contract.upfront);
+  contract.rows.forEach((row, i) => {
+    close(row.gross, gross);
+    close(row.advance, i < 48 ? monthly : 0);
+    close(row.collections, gross - row.advance);
+  });
+  const years = Object.values(Object.groupBy(contract.rows, (row) => row.month.slice(-4)));
+  [9, 12, 12, 12, 3, 0].forEach((count, i) => close(total(years[i], "advance"), monthly * count));
+  close(total(project({ ...scenario, advance: 0 }).rows, "advance"), 0);
 }
 const short = project({ ...defaults, modelYears: 1 });
 assert.deepEqual(short.rows, rows.slice(0, 12));
@@ -127,7 +128,7 @@ for (const [year, count] of [[2027, 9], [2028, 12], [2032, 3]]) {
 }
 for (const quote of [defaults, {
   ...defaults, price: 4.75, billed: 85, priceCut: 10, rate: 12, escalation: 4,
-  nodeCost: 781250, itPercent: 12.5, rent: 125000, power: 72000, support: 91000,
+  nodeCost: 781250, itPercent: 12.5, rent: 125000, power: 72000, supportRate: 1.5,
   software: 9500, prepaidRent: 860000,
 }]) {
   const full = project(quote);
@@ -160,7 +161,7 @@ for (const quote of [defaults, {
     assert.deepEqual(project({ ...reduced, nodes: 64 }), full);
   }
 }
-// Purchase terms affect the investment and its financing, not GPU billing or opex.
+// Purchase terms affect the investment and its financing, and equipment expenses, not GPU billing.
 for (const [nodeCost, itPercent, expectedPerNode] of [
   [650_000, 0, 650_000],
   [650_000, 12.5, 731_250],
@@ -188,7 +189,10 @@ for (const [nodeCost, itPercent, expectedPerNode] of [
     close(row.interest, opening * 0.15 / 12);
     close(row.principal, i < 36 ? principal : 0);
     close(row.payment, row.principal + row.interest);
-    for (const key of ["price", "gross", "opex", ...operatingCosts]) close(row[key], rows[i][key]);
+    close(row.insurance, expectedEquipment * 0.005 / 12);
+    close(row.support, expectedEquipment * 0.02 / 12);
+    close(row.opex, rows[i].opex + (expectedEquipment - equipment) * 0.025 / 12 * 1.03);
+    for (const key of ["price", "gross", "rent", "power", "software", "sla"]) close(row[key], rows[i][key]);
   });
   const firstYear = purchase.rows.slice(0, 9); // April–December 2027
   close(total(firstYear, "principal"), 9 * principal);
@@ -202,11 +206,15 @@ close(discounted.rows[36].gross, discounted.rows[0].gross * 0.75);
 for (const [nodes, price] of [[64, 5], [32, 5], [64, 3], [32, 3]]) {
   const { rows } = project({ ...defaults, nodes, price });
   if (price === 3) {
-    assert.equal(rows[0].opex.toFixed(2), (333082.30 * nodes / 64).toFixed(2));
-    assert.equal(total(rows.slice(0, 9), "opex").toFixed(2), (2997740.70 * nodes / 64).toFixed(2));
+    const discountedOpex = (firstOpex - 18688 * 0.4) * nodes / 64;
+    close(rows[0].opex, discountedOpex);
+    close(total(rows.slice(0, 9), "opex"), discountedOpex * 9);
   }
   const years = Object.values(Object.groupBy(rows, (row) => row.month.slice(-4)));
   for (const period of [...rows.map((row) => [row]), ...years]) {
+    const fraction = period.length / 12;
+    close(total(period, "insurance"), (nodes === 64 ? 245440 : 122720) * fraction);
+    close(total(period, "support"), (nodes === 64 ? 981760 : 490880) * fraction);
     const expense = total(period, "opex");
     const lines = operatingCosts.map((key) => total(period, key));
     close(lines.reduce((sum, amount) => sum + amount, 0), expense);
