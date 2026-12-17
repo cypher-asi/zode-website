@@ -1,5 +1,6 @@
 import { coreDlc } from "@/features/cluster/model/coreDlc";
 import "server-only";
+import { publicDocumentDeployment, type DocumentAudience } from "@/features/deployments/publicDocument";
 import { PDFDocument, PDFName, PDFString, type Color, type PDFFont, type PDFPage } from "pdf-lib";
 import {
   ACCENT,
@@ -490,12 +491,12 @@ const PDF_CONFIG = new Set<ConfigKey>([
 export async function renderDeploymentPdf(
   deployment: Deployment,
   today: string,
-  { audience = "team", pricedStorage }: { audience?: "team" | "public"; pricedStorage?: ReadonlyMap<string, number> } = {},
+  { audience = "team", pricedStorage }: { audience?: DocumentAudience; pricedStorage?: ReadonlyMap<string, number> } = {},
 ): Promise<Uint8Array> {
   const internal = audience === "team";
   const doc = await PDFDocument.create();
   const { fonts, wordmark } = await embedBrand(doc);
-  const d = deployment;
+  const d = internal ? deployment : publicDocumentDeployment(deployment);
   const totals = totalsOf(d);
   const next = d.phases.find((phase) => phase.rfsOn >= today);
 
@@ -533,19 +534,19 @@ export async function renderDeploymentPdf(
         : "None",
     },
     { label: "Facility", value: orDash(facilityLabel(d.facility)) },
-    { label: "City", value: orDash(d.city) },
+    ...(internal ? [{ label: "City", value: orDash(d.city) }] : []),
     ...(internal ? [{ label: "Data room", value: orDash(d.dataRoomName) }] : []),
     rackPath
       ? { label: "Rack design", value: "Open in the cluster builder", href: `${SITE_URL}${rackPath}` }
       : { label: "Rack design", value: "Not in the cluster builder yet" },
-    { label: "Data center address", value: orDash(d.address), wide: true },
+    ...(internal ? [{ label: "Data center address", value: orDash(d.address), wide: true }] : []),
   ]);
 
   const config = resolveConfig(d);
   w.facts(
     "Configuration",
     fieldsFor(config)
-      .filter((f) => PDF_CONFIG.has(f.key))
+      .filter((f) => PDF_CONFIG.has(f.key) && (internal || (f.key !== "supportYears" && f.key !== "supportLevel")))
       .map((f) => ({ label: f.label, value: valueLabel(f.key, config[f.key]) })),
   );
 
@@ -580,19 +581,19 @@ export async function renderDeploymentPdf(
   }
   w.rollout(d, today);
 
-  const terms = termsAcross(d);
-  w.facts("Commercial", [
-    { label: "Term", value: terms.term ?? "—" },
-    { label: "Price", value: terms.price ?? "—" },
-    { label: "Deposit", value: terms.deposit ?? "—" },
-    { label: "Est. monthly", value: totals.monthlyUsd !== null ? formatUsd(totals.monthlyUsd) : "—" },
-    { label: "Est. contract value", value: totals.contractUsd !== null ? formatUsd(totals.contractUsd) : "—" },
-    ...(pricedByPhase(d.phases)
-      ? d.phases.map((phase, i) => ({ label: phase.name || `Phase ${i + 1}`, value: pricingLabel(pricingOf(d, phase)), wide: true }))
-      : []),
-  ]);
-
   if (internal) {
+    const terms = termsAcross(d);
+    w.facts("Commercial", [
+      { label: "Term", value: terms.term ?? "—" },
+      { label: "Price", value: terms.price ?? "—" },
+      { label: "Deposit", value: terms.deposit ?? "—" },
+      { label: "Est. monthly", value: totals.monthlyUsd !== null ? formatUsd(totals.monthlyUsd) : "—" },
+      { label: "Est. contract value", value: totals.contractUsd !== null ? formatUsd(totals.contractUsd) : "—" },
+      ...(pricedByPhase(d.phases)
+        ? d.phases.map((phase, i) => ({ label: phase.name || `Phase ${i + 1}`, value: pricingLabel(pricingOf(d, phase)), wide: true }))
+        : []),
+    ]);
+
     w.facts(
       "Credit",
       [
@@ -606,8 +607,8 @@ export async function renderDeploymentPdf(
       ],
       4,
     );
+    if (d.externalNotes) w.paragraph("Notes", d.externalNotes);
   }
-  if (d.externalNotes) w.paragraph("Notes", d.externalNotes);
   w.footers();
 
   doc.setTitle(`ZODE Deployment \u2013 ${d.name}`);

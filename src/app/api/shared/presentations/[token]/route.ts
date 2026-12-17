@@ -9,5 +9,5 @@ import { docPdfResponse } from "@/features/deployments/docs";
 export async function GET(request: Request, ctx: RouteContext<"/api/shared/presentations/[token]">) {
   const deployment = await getSharedDoc("presentation", (await ctx.params).token);
   if (!deployment) return notFoundResponse();
-  return docPdfResponse(request, deployment, "presentation");
+  return docPdfResponse(request, deployment, "presentation", "public");
 }

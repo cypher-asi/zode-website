@@ -1,5 +1,6 @@
 import { phaseCoverage, STATUS_LABELS, type SlotCoverage } from "./coverage";
 import { phasePlan, type PhasePlan } from "./phase";
+import type { PublicSheet } from "./publicSheet";
 import type { BomLine } from "./types";
 import type { Deployment } from "@/features/deployments/types";
 
@@ -36,16 +37,25 @@ function quantity(value: number, lot: boolean) {
   return lot && value > 0 ? "1 lot" : value;
 }
 
-export function sharedHardware(deployment: Deployment, lines: readonly BomLine[]) {
+function publicPhases(deployment: Deployment, lines: readonly BomLine[]) {
   return deployment.phases.map((phase, index) => {
     const plan = phasePlan(deployment, phase);
     const { sizing, config } = plan;
-    const revised = isRevisedCore(plan);
-    const core64 = config.layout === "core" && sizing.nodes === 64;
     const { slots } = phaseCoverage(sizing, config, lines.filter((line) => line.phaseId === phase.id));
     return {
       phase: index + 1,
-      rows: slots.filter(({ slot }) => publicSlots.has(slot.id)).map((row) => ({
+      slots: slots.filter(({ slot }) => publicSlots.has(slot.id)),
+      revised: isRevisedCore(plan),
+      core64: config.layout === "core" && sizing.nodes === 64,
+    };
+  });
+}
+
+export function sharedHardware(deployment: Deployment, lines: readonly BomLine[]) {
+  return publicPhases(deployment, lines).map(({ phase, slots, revised, core64 }) => {
+    return {
+      phase,
+      rows: slots.map((row) => ({
         label: revised && ["rack_pdu_a", "rack_pdu_b"].includes(row.slot.id)
           ? `${row.label} (100 A, 208 V)` : revised ? row.label : row.slot.label,
         required: quantity(row.required, row.slot.unit === "lot"),
@@ -54,4 +64,35 @@ export function sharedHardware(deployment: Deployment, lines: readonly BomLine[]
       })),
     };
   });
+}
+
+// Prefer a missing identifier to publishing an amount or a note pasted into the SKU field.
+const currencyCodes = new RegExp(Intl.supportedValuesOf("currency").join("|"), "i");
+function publicPartNumber(value: string | null): string {
+  if (!value || value.length > 64 || !/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(value)) return "";
+  if (!/[A-Z]/.test(value) || !/\d/.test(value) || currencyCodes.test(value)) return "";
+  if (/PRIC|COST|QUOTE|TOTAL|DOLLAR|EURO|CENT|DISCOUNT|BUDGET|AMOUNT|MSRP/.test(value)) return "";
+  if (/^\d+(?:E-?\d+|K|M|B|MM|BN|THOUSAND|MILLION|BILLION)$/.test(value)) return "";
+  return value;
+}
+
+/** Serializable hardware data for both public views; never forward source line objects. */
+export function publicSheets(deployment: Deployment, lines: readonly BomLine[]): PublicSheet[] {
+  const coverage: PublicSheet = {
+    name: "Coverage", columns: ["Phase", "Hardware", "Required", "Allocated", "Status"], rows: [],
+  };
+  const detail: PublicSheet = {
+    name: "Allocation detail", columns: ["Phase", "Hardware", "Part number", "Quantity"], rows: [],
+  };
+  for (const { phase, slots } of publicPhases(deployment, lines)) {
+    for (const row of slots) {
+      const { label, unit } = row.slot; // Static catalog labels only.
+      coverage.rows.push([phase, label, quantity(row.required, unit === "lot"),
+        quantity(row.filled, unit === "lot"), STATUS_LABELS[row.status]]);
+      for (const line of row.lines) {
+        detail.rows.push([phase, label, publicPartNumber(line.partNumber), line.quantity]);
+      }
+    }
+  }
+  return [coverage, detail];
 }
