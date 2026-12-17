@@ -14,7 +14,8 @@ const { defaults } = await import("../src/features/toronto/defaults.ts");
 hooks.deregister();
 const close = (actual, expected) =>
   assert.ok(Math.abs(actual - expected) < 0.00001, `${actual} != ${expected}`);
-const { rows, upfront, loan, revenue, profit, value, roi } = project(defaults);
+const { rows, equipment, upfront, loan, revenue, profit, value, roi } = project(defaults);
+close(equipment, 46_413_120);
 close(upfront, 26910720);
 close(loan, 19502400);
 close(revenue, 1868800 * 60);
@@ -59,7 +60,7 @@ for (const r of rows) {
 const short = project({ ...defaults, modelYears: 1 });
 assert.deepEqual(short.rows, rows.slice(0, 12));
 close(short.loan, loan);
-close(short.value, short.profit - defaults.equipment);
+close(short.value, short.profit - equipment);
 close(total(short.rows, "balance"), loan * 2 / 3);
 close(total(short.rows, "credit"), 927680 / 2);
 const cut = project({ ...defaults, priceCut: 20 });
@@ -75,12 +76,12 @@ close(early.rows[0].collections, 0);
 close(early.rows[12].collections, -1868800);
 close(early.rows[12].payment, 0);
 close(early.rows[12].credit, 927680 / 24);
-const idle = project({ ...defaults, billed: 0, equipment: 0 });
+const idle = project({ ...defaults, billed: 0, nodeCost: 0 });
 assert.equal(idle.roi, null);
 close(idle.rows[0].sla, 0);
 assert.ok(idle.rows[0].cash < 0);
 const noInterest = project({ ...defaults, rate: 0, prepaidRent: 0, advanceMonths: 12 });
-close(noInterest.loan, defaults.equipment - upfront / 4);
+close(noInterest.loan, equipment - upfront / 4);
 close(total(noInterest.rows, "interest"), 0);
 close(noInterest.rows[12].advance, 0);
 close(noInterest.value, total(noInterest.rows, "cash"));
@@ -95,7 +96,7 @@ for (const [year, count] of [[2027, 9], [2028, 12], [2032, 3]]) {
 }
 for (const quote of [defaults, {
   ...defaults, price: 4.75, billed: 85, priceCut: 10, rate: 12, escalation: 4,
-  equipment: 40000000, rent: 125000, power: 72000, support: 91000,
+  nodeCost: 781250, purchasePercent: 80, rent: 125000, power: 72000, support: 91000,
   software: 9500, prepaidRent: 860000,
 }]) {
   const full = project(quote);
@@ -122,24 +123,30 @@ for (const quote of [defaults, {
   }
   assert.deepEqual(project({ ...reduced, nodes: 64 }), full);
 }
-close(defaults.price * NODE_HOURS, 29200);
-for (const nodes of [64, 32]) {
-  const baseline = project({ ...defaults, nodes });
-  for (const monthly of [25000.25, 0, 29200]) {
-    const scenario = { ...defaults, nodes, price: monthly / NODE_HOURS };
-    const edited = project(scenario);
-    if (monthly === 29200) assert.deepEqual(edited, baseline);
-    edited.rows.forEach((row, i) => {
-      close(row.gross, monthly * nodes);
-      for (const key of ["rent", "power", "support", "software", "contingency"]) {
-        close(row[key], baseline.rows[i][key]);
-      }
-      close(row.sla, row.gross * defaults.sla / 100);
-    });
-    const discounted = project({ ...scenario, billed: 50, priceCut: 25 });
-    close(discounted.rows[36].gross, monthly * nodes * 0.5 * 0.75);
-  }
+// Purchase terms affect the investment and its financing, not GPU billing or opex.
+for (const [nodeCost, purchasePercent, expectedEquipment] of [
+  [800_000, 100, 51_200_000],
+  [800_000, 62.5, 32_000_000],
+  [800_000, 25, 12_800_000], // Fully covered by the customer advance.
+  [800_000, 0, 0],
+  [0, 100, 0],
+]) {
+  const purchase = project({ ...defaults, nodeCost, purchasePercent });
+  close(purchase.equipment, expectedEquipment);
+  close(purchase.upfront, upfront);
+  close(purchase.loan, Math.max(0, expectedEquipment - upfront));
+  close(total(purchase.rows, "principal"), purchase.loan);
+  close(purchase.value, purchase.profit - expectedEquipment);
+  if (expectedEquipment === 0) assert.equal(purchase.roi, null);
+  else close(purchase.roi, purchase.value / expectedEquipment);
+  purchase.rows.forEach((row, i) => {
+    for (const key of ["price", "gross", "opex", ...operatingCosts]) close(row[key], rows[i][key]);
+  });
 }
+const discounted = project({ ...defaults, price: 3, billed: 50, priceCut: 25 });
+close(discounted.equipment, equipment);
+close(discounted.rows[0].gross, defaults.nodes * NODE_HOURS * 0.5 * 3);
+close(discounted.rows[36].gross, discounted.rows[0].gross * 0.75);
 for (const [nodes, price] of [[64, 5], [32, 5], [64, 3], [32, 3]]) {
   const { rows } = project({ ...defaults, nodes, price });
   if (price === 3) {
