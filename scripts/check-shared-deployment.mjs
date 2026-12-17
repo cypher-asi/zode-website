@@ -34,7 +34,7 @@ const line = {
 };
 const trusted = "SYS-422GS-NB3RT-LCC";
 const lines = [
-  { ...line, slotId: "frontend_optics", quantity: 128 },
+  { ...line, slotId: "frontend_optics", quantity: 1000 },
   { ...line, partNumber: trusted, quantity: 1 },
   { ...line, partNumber: "NET-45000-PER-NODE", quantity: 2 },
   { ...line, partNumber: `${trusted}-EXTRA`, quantity: 4 },
@@ -53,7 +53,7 @@ const [items, coverage] = sheets;
 assert.deepEqual(items.columns, ["Hardware", "Design specification", "Allocation", "Verified part", "Units"]);
 assert.equal(coverage.rows.find(row => row[1] === "Front-end optics and fiber")[3], "1 lot");
 const allocations = items.rows.filter(row => typeof row[4] === "number");
-assert.deepEqual(allocations.map(row => row[4]), [1, 2, 4, 9, 3, 5, 128, 11]);
+assert.deepEqual(allocations.map(row => row[4]), [1, 2, 4, 9, 3, 5, 1000, 11]);
 assert.deepEqual(allocations.map(row => row[3]).filter(Boolean), [coreDlc.label]);
 assert.equal(new Set(allocations.slice(0, 5).map(row => row[2])).size, 5);
 assert.ok(items.rows.some(row => row[2] === "Not allocated" && row[4] === ""));
@@ -77,10 +77,23 @@ for (const [index, source] of deployment.phases.entries()) {
 assert.deepEqual(items.rows.map(([label, spec], i) => [items.headings[i], label, spec]), expected);
 assert.ok(publicSheets({ ...deployment, phases: [] }, []).every(sheet => !sheet.rows.length));
 const bytes = workbook(sheets);
-for (const file of Object.values(unzipSync(bytes))) assert.doesNotMatch(strFromU8(file), forbidden);
+const files = unzipSync(bytes);
+for (const file of Object.values(files)) assert.doesNotMatch(strFromU8(file), forbidden);
+// Follow the Units cell's style reference: grouping is display-only, not part of the value.
+const unitsRow = items.rows.findIndex(row => row[4] === 1000) + 2;
+const itemXml = strFromU8(files["xl/worksheets/sheet1.xml"]);
+const quantityCell = itemXml.match(new RegExp(`<c r="E${unitsRow}" s="(\\d+)"><v>1000</v></c>`));
+assert.ok(quantityCell, "Units must be stored as the number 1000");
+const cellXfs = strFromU8(files["xl/styles.xml"]).match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/)[1];
+const quantityStyle = cellXfs.match(/<xf\b[^>]*>/g)[Number(quantityCell[1])];
+assert.match(quantityStyle, /\bnumFmtId="3"/, "Units must use Excel's built-in #,##0 format");
+assert.match(quantityStyle, /\bapplyNumberFormat="1"/);
 const parsed = Workbook.open(bytes);
 assert.deepEqual(parsed.sheets.map(sheet => sheet.name), sheets.map(sheet => sheet.name));
 for (const [index, sheet] of sheets.entries()) {
-  assert.deepEqual(parsed.readSheet(index).cells, [sheet.columns, ...sheet.rows].flat().map(String));
+  // The parser returns display text, so only numeric Units should gain grouping.
+  const expectedCells = [sheet.columns, ...sheet.rows].flatMap(row => row.map((value, column) =>
+    sheet.columns[column] === "Units" && typeof value === "number" ? value.toLocaleString("en-US") : String(value)));
+  assert.deepEqual(parsed.readSheet(index).cells, expectedCells);
 }
 console.log("Shared worksheet privacy, access and Excel round-trip checked.");

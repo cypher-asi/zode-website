@@ -21,7 +21,8 @@ const views = { teaser: "Teaser", bom: "BOM", rack: "Rack Diagram" } as const;
 async function BomView({ deployment }: { deployment: Deployment }) {
   let sheets: ReturnType<typeof publicSheets>;
   try {
-    sheets = publicSheets(deployment, (await getBom(deployment.id)).lines);
+    const { lines, items } = await getBom(deployment.id);
+    sheets = publicSheets(deployment, lines, items);
   } catch {
     return <p role="alert">The bill of materials could not be loaded. Please try again later.</p>;
   }
