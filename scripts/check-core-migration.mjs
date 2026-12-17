@@ -189,9 +189,14 @@ for (const [id, amount] of Object.entries(addedCosts)) {
   assert.equal(row.status, 'covered');
   assert.equal(row.required, row.allocated);
 }
-assert.equal(supplemented.report.bom_total_usd, 47882091.82); // Manual storage fixture
-assert.equal(Math.round((47977166.20 + supplemented.report.bom_total_usd - direct.report.bom_total_usd) * 100), 4823616325);
+assert.equal(supplemented.report.bom_total_usd, 47970603.82); // Manual storage fixture
+assert.equal(Math.round((47977166.20 + supplemented.report.bom_total_usd - direct.report.bom_total_usd) * 100), 4832467525);
 assert.equal(rack.unquoted, 0);
+assert.match(supplemented.lines.find(l => l.slot_id === 'cabinet' && !l.superseded_at).url, /cdw.com.*5211023/);
+for (const feed of ['rack_pdu_a', 'rack_pdu_b']) {
+  const row = rack.slot_coverage.find(r => r.slot_id === feed);
+  assert.deepEqual([row.required, row.allocated, row.usd, row.status], [52, 28, 44256, 'short']);
+}
 assert.equal(rack.slot_coverage.find(s => s.slot_id === 'console_server').status, 'missing');
 assert.equal(rack.slot_coverage.find(s => s.slot_id === 'storage_switch_power_cord').excluded_from_pricing, true);
 await supplementCore(sql, CORE_ID);
