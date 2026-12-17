@@ -51,12 +51,12 @@ export function SharedWorkbook({ sheets }: Props) {
 
   return (
     <section className={`${styles.panel} ${styles.workbook}`}>
-      <header>
+      <form id="bom-export" onSubmit={(event) => { event.preventDefault(); if (sheet && download !== "busy") void downloadWorkbook(); }}>
         <h1>Bill of materials</h1>
-        <button className={styles.action} type="button" onClick={downloadWorkbook} disabled={!sheet || download === "busy"}>
+        <button className={styles.action} type="submit" disabled={!sheet || download === "busy"}>
           {download === "busy" ? "Preparing Excel…" : "Download Excel"}
         </button>
-      </header>
+      </form>
       {download === "error" && <p role="alert">The workbook could not be downloaded. Please try again.</p>}
       {!sheet ? <p>No worksheets available.</p> : <>
         <div className={styles.sheetNav} role="tablist" aria-label="Worksheets">

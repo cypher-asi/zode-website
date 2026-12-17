@@ -87,6 +87,7 @@ button.action {
 .viewer {
   display: grid;
   grid-template-columns: 1fr minmax(0, calc(8.5in + 48px)) 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 16px;
   width: 100%;
   flex: 1;
@@ -101,7 +102,33 @@ button.action {
   min-height: 0;
 }
 
-.viewNav { align-self: start; justify-self: start; }
+.viewer .toolbar { grid-column: 2; grid-row: 1; }
+.viewer .toolbar .action { min-width: 40px; height: 40px; padding: 0; }
+.exports {
+  position: fixed;
+  inset: calc(var(--header-band) + 46px) max(16px, (100vw - 8.5in - 48px) / 2) auto auto;
+  margin: 0;
+  max-width: calc(100vw - 32px);
+  background: var(--color-paper);
+  color: var(--color-black);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 4px;
+}
+.exports :is(a, button) {
+  display: block;
+  padding: 10px;
+  background: transparent;
+  border: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.exports :is(a, button):hover { text-decoration: underline; }
+.viewContent { grid-column: 2; grid-row: 2; }
+.viewNav { grid-row: 2; align-self: start; justify-self: start; }
 
 .viewNav a, .sheetNav button {
   padding: 8px 12px;
@@ -147,7 +174,7 @@ button.action {
   gap: 12px;
 }
 
-.workbook header {
+.workbook form {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -238,5 +265,5 @@ button.action {
   .viewer { display: flex; flex-direction: column; max-width: calc(8.5in + 48px); }
   .viewNav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
   .viewContent { flex: 1; }
-  .viewer .toolbar { justify-content: start; }
+  .viewNav { flex-shrink: 0; }
 }
