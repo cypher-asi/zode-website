@@ -111,28 +111,34 @@ for (const quote of [defaults, {
   software: 9500, prepaidRent: 860000,
 }]) {
   const full = project(quote);
-  const reduced = { ...quote, nodes: 32 };
-  const half = project(reduced);
-  for (const key of ["equipment", "loan", "upfront", "revenue", "profit", "value"]) {
-    close(half[key], full[key] / 2);
+  assert.equal(quote.nodes, 64);
+  for (const nodes of [32, 47]) {
+    const ratio = nodes / quote.nodes;
+    const reduced = { ...quote, nodes };
+    const scaled = project(reduced);
+    for (const key of ["equipment", "loan", "upfront", "revenue", "profit", "value"]) {
+      close(scaled[key], full[key] * ratio);
+    }
+    close(scaled.nodeWithIT, full.nodeWithIT);
+    assert.equal(scaled.rows.length, full.rows.length);
+    close(scaled.roi, full.roi);
+    const amounts = Object.keys(full.rows[0]).filter((key) => !["month", "price"].includes(key));
+    full.rows.forEach((month, i) => {
+      const smaller = scaled.rows[i];
+      assert.equal(smaller.month, month.month);
+      close(smaller.price, month.price);
+      for (const key of amounts) close(smaller[key], month[key] * ratio);
+      close(smaller.earnings / smaller.gross, month.earnings / month.gross);
+    });
+    for (const year of new Set(full.rows.map((row) => row.month.slice(-4)))) {
+      const annual = full.rows.filter((row) => row.month.endsWith(year));
+      const smaller = scaled.rows.filter((row) => row.month.endsWith(year));
+      for (const key of amounts) close(total(smaller, key), total(annual, key) * ratio);
+      close(total(smaller, "earnings") / total(smaller, "gross"),
+        total(annual, "earnings") / total(annual, "gross"));
+    }
+    assert.deepEqual(project({ ...reduced, nodes: 64 }), full);
   }
-  close(half.roi, full.roi);
-  const amounts = Object.keys(full.rows[0]).filter((key) => !["month", "price"].includes(key));
-  full.rows.forEach((month, i) => {
-    const smaller = half.rows[i];
-    assert.equal(smaller.month, month.month);
-    close(smaller.price, month.price);
-    for (const key of amounts) close(smaller[key], month[key] / 2);
-    close(smaller.earnings / smaller.gross, month.earnings / month.gross);
-  });
-  for (const year of new Set(full.rows.map((row) => row.month.slice(-4)))) {
-    const annual = full.rows.filter((row) => row.month.endsWith(year));
-    const smaller = half.rows.filter((row) => row.month.endsWith(year));
-    for (const key of amounts) close(total(smaller, key), total(annual, key) / 2);
-    close(total(smaller, "earnings") / total(smaller, "gross"),
-      total(annual, "earnings") / total(annual, "gross"));
-  }
-  assert.deepEqual(project({ ...reduced, nodes: 64 }), full);
 }
 // Purchase terms affect the investment and its financing, not GPU billing or opex.
 for (const [nodeCost, itPercent, expectedPerNode] of [
