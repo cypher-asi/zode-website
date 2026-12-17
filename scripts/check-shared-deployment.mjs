@@ -28,16 +28,24 @@ const line = {
   phaseId: phase.id, slotId: "gpu_node", partNumber: "HGX-123", quantity: 9, unitUsd: 987654,
   description: secret, notes: secret, manufacturer: secret, url: secret, quoteItemId: secret,
 };
-const sheets = publicSheets(deployment, [
+const trusted = "SYS-422GS-NB3RT-LCC";
+const lines = [
+  { ...line, partNumber: trusted, quantity: 1 },
+  { ...line, partNumber: "NET-45000-PER-NODE", quantity: 2 },
+  { ...line, partNumber: `${trusted}-EXTRA`, quantity: 4 },
+  { ...line, slotId: "node_cpu", partNumber: trusted, quantity: 5 },
   line, { ...line, phaseId: "second", partNumber: "USD987654", quantity: 11 },
   { ...line, partNumber: "=PRIVATE()", quantity: 3 },
   { ...line, slotId: null, quantity: 987654 }, { ...line, phaseId: "other", quantity: 987654 },
-]);
-const forbidden = /PRIVATE|987654|42\.81|31\.27|price|pricing|deposit|unitUsd|quoteItemId|<f[ >]/i;
+];
+const original = structuredClone(lines);
+const sheets = publicSheets(deployment, lines);
+assert.deepEqual(lines, original);
+const forbidden = /45000|HGX-123|LCC-EXTRA|PRIVATE|987654|42\.81|31\.27|price|pricing|deposit|unitUsd|quoteItemId|<f[ >]/i;
 assert.doesNotMatch(JSON.stringify(sheets), forbidden);
 assert.equal(sheets.length, 2);
 assert.deepEqual(sheets[1].rows.map(([phase, , part, qty]) => [phase, part, qty]), [
-  [1, "HGX-123", 9], [1, "", 3], [2, "", 11],
+  [1, trusted, 1], [1, "", 2], [1, "", 4], [1, "", 9], [1, "", 3], [1, "", 5], [2, "", 11],
 ]);
 assert.ok(publicSheets({ ...deployment, phases: [] }, []).every(sheet => !sheet.rows.length));
 const bytes = workbook(sheets);
