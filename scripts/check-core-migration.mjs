@@ -168,4 +168,14 @@ assert.match(direct.lines.find(l => l.id === activeSystem.id).notes, /NVSwitches
 assert.deepEqual(direct.report, filled.report);
 await applyCoreOffer(sql);
 assert.deepEqual(await snapshot(), direct);
+const { supplementCore } = await import('./bom-quotes/core-supplement.mjs');
+await supplementCore(sql, CORE_ID);
+const supplemented = await snapshot();
+const [rack] = supplemented.report.rack_cabinets;
+console.log(supplemented.report.bom_total_usd, rack.slot_coverage.filter(r => ['frontend_optics','wan_optics','cabinet','rack_pdu_a','rack_pdu_b'].includes(r.slot_id)));
+assert.equal(rack.unquoted, 0);
+assert.equal(rack.slot_coverage.find(s => s.slot_id === 'console_server').status, 'missing');
+assert.equal(rack.slot_coverage.find(s => s.slot_id === 'storage_switch_power_cord').excluded_from_pricing, true);
+await supplementCore(sql, CORE_ID);
+assert.deepEqual(await snapshot(), supplemented);
 await db.close();
