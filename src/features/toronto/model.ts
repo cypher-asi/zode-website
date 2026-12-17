@@ -4,7 +4,8 @@ export interface Scenario {
   billed: number;
   advanceMonths: number;
   advance: number;
-  equipment: number;
+  nodeCost: number;
+  purchasePercent: number;
   loanYears: number;
   modelYears: number;
   priceCut: number;
@@ -27,7 +28,7 @@ const calendar = new Intl.DateTimeFormat("en-US", { month: "short", year: "numer
 /** Percent inputs are percentage points. Round only at presentation. */
 export function project(s: Scenario) {
   const scale = s.nodes / QUOTE_NODES;
-  const equipment = s.equipment * scale;
+  const equipment = (s.nodes * s.nodeCost * s.purchasePercent) / 100;
   const support = s.support * scale;
   const prepaidRent = s.prepaidRent * scale;
   const hours = (s.nodes * NODE_HOURS * s.billed) / 100;
