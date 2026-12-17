@@ -232,7 +232,7 @@ export async function renderTeaserPdf(teaser: TeaserContent, today: string): Pro
     borderWidth: 0.75,
   });
   const contactWidth = 186;
-  const contactX = MARGIN + CONTENT - 16 - contactWidth;
+  const contactX = t.terms.length ? MARGIN + CONTENT - 16 - contactWidth : MARGIN + 16;
   if (t.terms.length) {
     const column = (contactX - 18 - (MARGIN + 16)) / t.terms.length;
     t.terms.forEach((term, i) => {
@@ -240,13 +240,13 @@ export async function renderTeaserPdf(teaser: TeaserContent, today: string): Pro
       p.label(term.label, x, PANEL_TOP - 18, column - 12);
       p.line(term.value, x, PANEL_TOP - 34, column - 12, fonts.semibold, 10, INK);
     });
-  }
-  page.drawLine({
+    page.drawLine({
     start: { x: contactX - 18, y: PANEL_TOP - 11 },
     end: { x: contactX - 18, y: PANEL_TOP - PANEL + 11 },
     thickness: 0.5,
     color: BORDER,
-  });
+    });
+  }
   p.label("Contact", contactX, PANEL_TOP - 18, contactWidth);
   p.line(t.contactName || BRAND.company, contactX, PANEL_TOP - 31, contactWidth, fonts.semibold, 9.5, INK);
   const reach = t.contactEmail || BRAND.domain;
@@ -256,7 +256,7 @@ export async function renderTeaserPdf(teaser: TeaserContent, today: string): Pro
   // Footer.
   p.hairline(MARGIN, FOOTER, CONTENT);
   p.text(`${BRAND.company.toUpperCase()} · ${BRAND.domain.toUpperCase()}`, MARGIN, FOOTER - 14, fonts.mono, 6.5, SECONDARY, 1);
-  drawTextRight(
+  if (t.terms.length) drawTextRight(
     page,
     "INDICATIVE AND NON-BINDING · SUBJECT TO A DEFINITIVE AGREEMENT",
     PAGE.width - MARGIN,
