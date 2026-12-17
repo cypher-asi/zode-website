@@ -1,5 +1,5 @@
 import { strToU8, zipSync, type Zippable } from "fflate";
-import type { PublicSheet } from "./publicSheet";
+import { ITEM_COLUMNS, type PublicSheet } from "./publicSheet";
 
 const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const pkg = "http://schemas.openxmlformats.org/package/2006";
@@ -7,7 +7,9 @@ const spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 
 function escapeXml(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  // SpreadsheetML decodes _xHHHH_ sequences after XML entities.
+  return value.replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_")
+    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
 function columnName(index: number): string {
@@ -18,14 +20,34 @@ function columnName(index: number): string {
   return name;
 }
 
-function worksheet({ columns, rows }: PublicSheet): string {
+// Indices into cellXfs below. Heading fills span explicit blank cells, without merges.
+const style = { plain: 0, header: 1, phase: 2, section: 3, wrapped: 4 } as const;
+const styles = `<styleSheet xmlns="${spreadsheet}">
+  <fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+  <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${["FF293747", "FF315E76", "FFDCEAF0"].map(rgb => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`).join("")}</fills>
+  <borders count="1"><border/></borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="5"><xf xfId="0"/>
+    <xf xfId="0" fontId="1" fillId="2" applyFill="1" applyFont="1"/>
+    <xf xfId="0" fontId="1" fillId="3" applyFill="1" applyFont="1"/>
+    <xf xfId="0" fontId="2" fillId="4" applyFill="1" applyFont="1"/>
+    <xf xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+  </cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+function worksheet({ columns, rows, headings }: PublicSheet): string {
+  const itemSheet = columns.length === ITEM_COLUMNS.length && columns.every((name, i) => name === ITEM_COLUMNS[i]);
   const data = [columns, ...rows].map((row, i) => {
-    const cells = row.map((value, j) => {
-      const ref = `${columnName(j)}${i + 1}`;
+    const heading = headings?.[i - 1];
+    const rowStyle = i === 0 ? style.header : heading ? style[heading] : itemSheet ? style.wrapped : style.plain;
+    const cells = columns.map((_, j) => {
+      const value = row[j] ?? "";
+      const attrs = `r="${columnName(j)}${i + 1}" s="${rowStyle}"`;
       // Inline strings keep identifiers (including leading zeroes) literal, never formulas.
       return typeof value === "number"
-        ? `<c r="${ref}"><v>${value}</v></c>`
-        : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
+        ? `<c ${attrs}><v>${value}</v></c>`
+        : `<c ${attrs} t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
     });
     return `<row r="${i + 1}">${cells.join("")}</row>`;
   });
@@ -46,8 +68,12 @@ export function workbook(sheets: PublicSheet[]): Uint8Array<ArrayBuffer> {
   if (!sheets.length) throw new Error("A workbook needs at least one worksheet.");
   const files: Zippable = {};
   const names: string[] = [];
-  const links: string[] = [];
-  const overrides = [`<Override PartName="/xl/workbook.xml" ContentType="${mime}.sheet.main+xml"/>`];
+  const links = [`<Relationship Id="styles" Type="${office}/styles" Target="styles.xml"/>`];
+  files["xl/styles.xml"] = strToU8(styles);
+  const overrides = [
+    `<Override PartName="/xl/workbook.xml" ContentType="${mime}.sheet.main+xml"/>`,
+    `<Override PartName="/xl/styles.xml" ContentType="${mime}.styles+xml"/>`,
+  ];
   sheets.forEach((sheet, index) => {
     const id = index + 1;
     const path = `worksheets/sheet${id}.xml`;
