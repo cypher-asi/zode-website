@@ -7,6 +7,21 @@ const { phasePlan } = await import("../../src/features/deployments/bom/phase.ts"
 const { configFromJson } = await import("../../src/features/cluster/model/url.ts");
 const { readConfiguration, readOverrides } = await import("../../src/features/deployments/config/catalog.ts");
 
+const { phaseCoverage } = await import("../../src/features/deployments/bom/coverage.ts");
+
+function slotCoverage(sizing, config, allocated) {
+  const lines = allocated.map((line) => ({
+    slotId: line.slot_id, quantity: Number(line.quantity),
+    unitUsd: line.unit_usd == null ? null : Number(line.unit_usd),
+  }));
+  return phaseCoverage(sizing, config, lines).slots.map((row) => ({
+    slot_id: row.slot.id, unit: row.slot.unit, status: row.status,
+    required: row.required, allocated: row.filled,
+    usd: row.lines.some((line) => line.unitUsd !== null) ? Math.round(row.usd * 100) / 100 : null,
+    ...(row.slot.id === "storage_switch_power_cord" && row.status === "missing" ? { excluded_from_pricing: true } : {}),
+  }));
+}
+
 // Derived figures are separate from the untouched restore rows.
 export function activeReport(deployment, phases, quotes, items, lines) {
   const sources = new Map(items.map((i) => {
