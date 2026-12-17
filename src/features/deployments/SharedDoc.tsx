@@ -3,7 +3,7 @@ import { Suspense, type ReactElement } from "react";
 import { notFound } from "next/navigation";
 import { ShareButton } from "@/features/profile/ProfileClient";
 import { getSharedDoc } from "./deployments";
-import { docFileName } from "./docs";
+import { publicDocFileName } from "./docs";
 import { SharedPdf } from "./SharedPdf";
 import styles from "./shared.module.css";
 import { docSharedPdfPath, docSharePath, type DeploymentDoc } from "./types";
@@ -13,7 +13,7 @@ const LABELS: Record<DeploymentDoc, string> = { teaser: "Teaser", presentation: 
 export async function sharedDocMetadata(doc: DeploymentDoc, token: string): Promise<Metadata> {
   const deployment = await getSharedDoc(doc, token);
   return {
-    title: deployment ? `${deployment.name} ${LABELS[doc]} | ZODE` : `${LABELS[doc]} | ZODE`,
+    title: deployment ? `Deployment ${LABELS[doc]} | ZODE` : `${LABELS[doc]} | ZODE`,
     // Shared by link only.
     robots: { index: false, follow: false },
   };
@@ -42,7 +42,7 @@ async function SharedDoc({ doc, token: tokenPromise }: { doc: DeploymentDoc; tok
     <>
       <div className={styles.toolbar}>
         <ShareButton className={styles.action} srOnly={styles.srOnly} path={docSharePath(doc, token)} />
-        <a className={styles.action} href={docSharedPdfPath(doc, token, true)} download={docFileName(deployment, doc)}>
+        <a className={styles.action} href={docSharedPdfPath(doc, token, true)} download={publicDocFileName(doc)}>
           Download
         </a>
       </div>
