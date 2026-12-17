@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { dataCenterDocuments } from "@/features/deployments/dataCenter";
 import { getSharedDeployment } from "@/features/deployments/deployments";
 import { getBom } from "@/features/deployments/bom/bom";
 import { publicSheets } from "@/features/deployments/bom/sharedHardware";
@@ -16,7 +17,7 @@ import { ShareButton } from "@/features/profile/ProfileClient";
 import { sharedTeaserPath } from "@/features/teasers/types";
 
 type Props = PageProps<"/shared/deployments/[token]">;
-const views = { teaser: "Teaser", bom: "BOM", rack: "Rack Diagram" } as const;
+const views = { teaser: "Teaser", bom: "BOM", rack: "Rack Diagram", "data-center": "Data Center" } as const;
 
 async function BomView({ deployment }: { deployment: Deployment }) {
   let sheets: ReturnType<typeof publicSheets>;
@@ -59,24 +60,43 @@ async function SharedDeployment({ params, searchParams }: Props) {
   const deployment = await getSharedDeployment(token);
   if (!deployment) notFound();
   const teaser = sharedWithDeployment(deployment, "teaser");
+  const documents = dataCenterDocuments(deployment);
   const requested = (await searchParams).view;
-  const active = requested === "rack" || requested === "bom" ? requested : teaser ? "teaser" : "bom";
+  const available = Object.entries(views).filter(([key]) =>
+    (key !== "teaser" || teaser) && (key !== "data-center" || documents.length > 0));
+  const active = available.find(([key]) => key === requested)?.[0] ?? available[0][0];
   const path = sharePath(token);
   return <div className={styles.viewer} data-view={active}>
+    <div className={styles.toolbar}>
+      <button type="button" className={styles.action} popoverTarget="deployment-export" title="Export" aria-label="Export">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
+        </svg>
+      </button>
+      <div id="deployment-export" popover="auto" className={styles.exports}>
+        {active === "bom" && <button type="submit" form="bom-export">BOM (Excel)</button>}
+        {active === "data-center" && documents.map(({ key, label }) =>
+          <a key={key} href={`/api${path}/data-center/${key}`} download={`${key}.pdf`}>{label}</a>)}
+        {teaser && <a href={sharedTeaserPath(token, true)} download>Teaser (PDF)</a>}
+        <a href={sharedPdfPath(token, true)} download>Deployment (PDF)</a>
+        {sharedWithDeployment(deployment, "presentation") && <a href={sharedPresentationPath(token, true)} download>Presentation (PDF)</a>}
+      </div>
+      <ShareButton className={styles.action} srOnly={styles.srOnly} path={path} iconOnly />
+    </div>
     <nav className={styles.viewNav} aria-label="Deployment views">
-      {Object.entries(views).map(([key, label]) => (key !== "teaser" || teaser) &&
+      {available.map(([key, label]) =>
         <Link key={key} href={`${path}?view=${key}`} prefetch={false} aria-current={key === active ? "page" : undefined}>{label}</Link>)}
     </nav>
     <div className={styles.viewContent}>
-      <div className={styles.toolbar}>
-        <ShareButton className={styles.action} srOnly={styles.srOnly} path={path} />
-        <a className={styles.action} href={sharedPdfPath(token, true)} download>Export PDF</a>
-        {teaser && <a className={styles.action} href={sharedTeaserPath(token, true)} download>Export teaser</a>}
-        {sharedWithDeployment(deployment, "presentation") && <a className={styles.action} href={sharedPresentationPath(token, true)} download>Export presentation</a>}
-      </div>
       {active === "teaser" && <SharedPdf url={`${sharedTeaserPath(token)}?v=${encodeURIComponent(deployment.updatedAt)}`} />}
       {active === "bom" && <Suspense fallback={<p role="status">Loading bill of materials…</p>}><BomView deployment={deployment} /></Suspense>}
       {active === "rack" && <RackView deployment={deployment} />}
+      {active === "data-center" && <section className={styles.panel}>
+        <h1>Data Center</h1>
+        {documents.map(({ key, label }) => <p key={key}>
+          <a href={`/api${path}/data-center/${key}`} target="_blank" rel="noreferrer">{label}</a>
+        </p>)}
+      </section>}
     </div>
   </div>;
 }
