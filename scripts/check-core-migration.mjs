@@ -214,4 +214,27 @@ assert.deepEqual(Object.fromEntries(feeds.map(r => [r.slot_id, r.allocated])), {
 assert.equal(replayed.report.bom_total_usd, supplemented.report.bom_total_usd);
 await supplementCore(sql, CORE_ID);
 assert.deepEqual(await snapshot(), replayed);
+const { resizeCore32 } = await import('./bom-quotes/core32-resize.mjs');
+await resizeCore32(sql);
+const resized = await snapshot();
+const [plan32] = resized.report.rack_cabinets;
+console.log(resized.report.bom_total_usd, plan32.design.itKw, plan32.slot_coverage?.filter(r=>r.status!=='covered'));
+assert.equal(resized.deployment.nodes, 32);
+assert.equal(resized.phases[0].nodes, 32);
+assert.equal(Number(resized.deployment.deposit_usd), 10091520);
+assert.equal(plan32.design.racks.length, 6);
+const active32 = resized.lines.filter(l => resized.report.active_bom_line_ids.includes(l.id));
+assert.ok(active32.every(l => !/VAST|STV-4526D|60A/i.test(`${l.part_number} ${l.description}`)));
+for (const feed of ['rack_pdu_a','rack_pdu_b']) {
+  const rows = active32.filter(l => l.slot_id === feed);
+  assert.deepEqual(rows.map(l=>Number(l.quantity)).sort((a,b)=>a-b), [6,8,12]);
+  assert.ok(rows.every(l => Number(l.unit_usd) === 6150 && l.description.includes('100 A')));
+}
+const cords = plan32.slot_coverage.find(s => s.slot_id === 'storage_switch_power_cord');
+assert.deepEqual([cords.allocated,cords.usd],[16,164.8]);
+await upgradeCore(sql);
+await applyCoreOffer(sql);
+await supplementCore(sql, CORE_ID);
+await resizeCore32(sql);
+assert.deepEqual(await snapshot(), resized);
 await db.close();

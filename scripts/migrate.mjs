@@ -53,5 +53,7 @@ await upgradeCore(sql);
 await applyCoreOffer(sql);
 const { supplementCore } = await import("./bom-quotes/core-supplement.mjs");
 await supplementCore(sql, CORE_ID);
+const { resizeCore32 } = await import("./bom-quotes/core32-resize.mjs");
+await resizeCore32(sql);
 
 console.log(`[migrate] applied ${statements.length} statements to ${new URL(url).hostname}`);

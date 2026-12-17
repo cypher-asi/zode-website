@@ -10,7 +10,7 @@ import { TabLink } from "../DeploymentTabs";
 import { formatCount, formatUsd, plural } from "../format";
 import { platformLabel, type Deployment, type Phase } from "../types";
 import { STATUS_LABELS, phaseCoverage, type SlotCoverage } from "./coverage";
-import { excludedFromPricing } from "./sharedHardware";
+import { excludedFromPricing, isRevisedCore, revisedCoreFacts } from "./sharedHardware";
 import { priceBasis } from "./priceBasis";
 import { phaseBuilderHref, phaseLabel, phasePlan, type PhasePlan } from "./phase";
 import { SLOT_SECTIONS } from "./slots";
@@ -270,6 +270,13 @@ function PhaseBom({
         ) : null}
       </div>
       {plan.model?.networkFit && <p className={plan.model.networkFit.shortfallU ? styles.warn : undefined}>{plan.model.networkFit.summary}</p>}
+      {isRevisedCore(plan) && (
+        <details>
+          <summary>CORE 32 configuration and power requirements</summary>
+          <ul>{revisedCoreFacts.map(({ label, value }) => <li key={label}>{value}</li>)}</ul>
+          <p>Custom power and cord allowances are estimates, not supplier quotes.</p>
+        </details>
+      )}
       {supermicro && (
         <details>
           <summary>CORE 64 technical notes</summary>
