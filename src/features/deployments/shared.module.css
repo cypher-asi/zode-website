@@ -83,6 +83,17 @@ button.action {
   background: var(--color-surface-tint);
 }
 
+/* Keep worksheet and PDF overflow out of the document. On short screens the
+   viewer itself can scroll just enough to reach the controls and active panel. */
+.deploymentPage {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 /* Only the deployment viewer gets navigation; standalone shared PDFs keep their layout. */
 .viewer {
   display: grid;
@@ -267,6 +278,7 @@ button.action {
 @media (max-width: 76rem) {
   .viewer { display: flex; flex-direction: column; max-width: calc(8.5in + 48px); }
   .viewNav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
-  .viewContent { flex: 1; }
+  .viewContent { flex: 1; min-height: 12rem; }
+  .viewer[data-view="bom"] .viewContent { min-height: 18rem; }
   .viewNav { flex-shrink: 0; }
 }
