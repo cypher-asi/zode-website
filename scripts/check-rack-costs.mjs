@@ -248,14 +248,16 @@ const dtoLines = backup.filter(l => export64.active_bom_line_ids.includes(l.id))
   description: 'PRIVATE', notes: 'PRIVATE', url: 'PRIVATE',
 }));
 const [shared] = sharedHardware(publicDeployment, [
-  ...dtoLines, { ...dtoLines[0], phaseId: 'other' }, { ...dtoLines[0], slotId: null },
+  ...dtoLines.filter(l => !l.slotId?.startsWith('rack_pdu_')),
+  ...['rack_pdu_a', 'rack_pdu_b'].map(slotId => ({ ...dtoLines[0], slotId, quantity: 12, unitUsd: 3688 })),
+  { ...dtoLines[0], phaseId: 'other' }, { ...dtoLines[0], slotId: null },
 ]);
 assert.deepEqual(sharedHardware({ ...d64, phases: [] }, []), []);
 assert.doesNotMatch(JSON.stringify(shared), /PRIVATE|integration|software|warranty|freight|installation|support|Pegatron|Computacenter/i);
 for (const row of shared.rows) assert.deepEqual(Object.keys(row), ['label', 'required', 'allocated', 'status']);
 for (const [id, required, allocated] of [
   ['gpu_node', 64, 64], ['node_nvme', 512, 384], ['storage_switch_power_cord', 16, 0],
-  ['rack_pdu_a', 52, 16], ['rack_pdu_b', 52, 16], ['storage_node', 8, 8],
+  ['rack_pdu_a', 52, 12], ['rack_pdu_b', 52, 12], ['storage_node', 8, 8],
   ['cabinet', 11, 0], ['console_server', 1, 0], ['frontend_optics', '1 lot', 0], ['wan_optics', '1 lot', 0],
 ]) {
   const label = coverage64.slots.find(r => r.slot.id === id).slot.label;

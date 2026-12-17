@@ -104,14 +104,20 @@ async function supplementNetwork(sql, coreId, phaseId) {
     left join deployment_quote_items i on i.id = l.quote_item_id
     left join deployment_quotes q on q.id = i.quote_id
     where l.phase_id = ${phaseId} and l.superseded_at is null
+  ), unconfirmed as (
+    select id from active where seed_key in ('pegatron-260903-1227','core:pegatron-260903-1227')
+      and slot_id in ('rack_pdu_a','rack_pdu_b') and unit_usd is null
+      and description = 'PDU 24 socket (with IEC industrial plug adapter cable, 4m cord)'
+  ), retired as (
+    -- Also correct sites that already claimed the network supplement. Keep the
+    -- quote and its allocations for audit, not as evidence of supply.
+    update deployment_bom_lines set superseded_at = now()
+    where id in (select id from unconfirmed) and superseded_at is null
   ), remaining as (
     select f.slot_id, 12 - coalesce(sum(a.quantity),0) as quantity
     from (values ('rack_pdu_a'), ('rack_pdu_b')) f(slot_id)
     left join active a on a.slot_id = f.slot_id
-      -- Only the seeded Pegatron package is reserved for compute. Treat other
-      -- allocations (including unpriced/manual ones) as network coverage.
-      and not coalesce(a.seed_key in ('pegatron-260903-1227','core:pegatron-260903-1227')
-        and a.unit_usd is null and a.description = 'PDU 24 socket (with IEC industrial plug adapter cable, 4m cord)', false)
+      and not exists (select 1 from unconfirmed u where u.id = a.id)
     group by f.slot_id
   ) insert into deployment_bom_lines(deployment_id, phase_id, position, slot_id, quote_item_id,
       part_number, manufacturer, description, quantity, unit_usd, url)
