@@ -1,6 +1,8 @@
 import type { PublicSheet } from "./bom/publicSheet";
 import styles from "./shared.module.css";
 
+const unitsFormat = new Intl.NumberFormat("en-US");
+
 type Props = { sheet: PublicSheet };
 
 export function SharedBomTable({ sheet }: Props) {
@@ -31,7 +33,7 @@ export function SharedBomTable({ sheet }: Props) {
                 </div>}
               </div>
             </th>
-            <td className={styles.units}>{units}</td>
+            <td className={styles.units}>{typeof units === "number" ? unitsFormat.format(units) : units}</td>
           </tr>
         );
       })}</tbody>

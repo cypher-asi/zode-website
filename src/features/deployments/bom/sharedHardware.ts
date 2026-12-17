@@ -1,9 +1,10 @@
+import { managementPart } from "./publicManagement";
 import { coreDlc } from "@/features/cluster/model/coreDlc";
 import { phaseCoverage, STATUS_LABELS, type SlotCoverage } from "./coverage";
 import { phasePlan, type PhasePlan } from "./phase";
 import { ITEM_COLUMNS, type PublicSheet } from "./publicSheet";
 import { SLOT_SECTIONS } from "./slots";
-import type { BomLine } from "./types";
+import type { BomLine, QuoteItem } from "./types";
 import type { Deployment } from "@/features/deployments/types";
 
 // New slots remain private until explicitly reviewed for sharing.
@@ -76,7 +77,7 @@ function verifiedPart({ slotId, partNumber }: BomLine): string {
 }
 
 /** Serializable hardware data for both public views; never forward source line objects. */
-export function publicSheets(deployment: Deployment, lines: readonly BomLine[]): PublicSheet[] {
+export function publicSheets(deployment: Deployment, lines: readonly BomLine[], items: readonly QuoteItem[] = []): PublicSheet[] {
   const coverage: PublicSheet = {
     name: "Coverage", columns: ["Phase", "Hardware", "Required", "Allocated", "Status"], rows: [],
   };
@@ -105,7 +106,7 @@ export function publicSheets(deployment: Deployment, lines: readonly BomLine[]):
         if (!count) detail.rows.push([row.label, spec, "Not allocated", "", ""]);
         row.lines.forEach((line, index) => {
           const allocation = count > 1 ? `Line ${index + 1} of ${count}` : "Allocated";
-          detail.rows.push([row.label, spec, allocation, verifiedPart(line), line.quantity]);
+          detail.rows.push([row.label, spec, allocation, verifiedPart(line) || managementPart(line, items), line.quantity]);
         });
       }
     }
