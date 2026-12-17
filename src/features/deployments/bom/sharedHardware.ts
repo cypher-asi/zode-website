@@ -80,7 +80,7 @@ export function publicSheets(deployment: Deployment, lines: readonly BomLine[]):
     name: "Coverage", columns: ["Phase", "Hardware", "Required", "Allocated", "Status"], rows: [],
   };
   const detail: PublicSheet = {
-    name: "Allocation detail", columns: ["Phase", "Hardware", "Part number", "Quantity"], rows: [],
+    name: "BOM items", columns: ["Phase", "Hardware", "Part number", "Units"], rows: [],
   };
   for (const { phase, slots } of publicPhases(deployment, lines)) {
     for (const row of slots) {
@@ -92,5 +92,5 @@ export function publicSheets(deployment: Deployment, lines: readonly BomLine[]):
       }
     }
   }
-  return [coverage, detail];
+  return [detail, coverage];
 }
