@@ -1,3 +1,4 @@
+import { publicDocumentDeployment, type DocumentAudience } from "@/features/deployments/publicDocument";
 import { SYSTEMS } from "@/features/deployments/config/catalog";
 import {
   dayOf,
@@ -78,9 +79,9 @@ const NEXT_STEPS = [
  * Nothing internal (internal notes, credit, the data room) goes in: it opens
  * for anyone who can open the deployment.
  */
-export function presentationOf(deployment: Deployment): PresentationContent {
-  const d = deployment;
-  const teaser = teaserOf(d);
+export function presentationOf(deployment: Deployment, audience: DocumentAudience = "team"): PresentationContent {
+  const d = audience === "public" ? publicDocumentDeployment(deployment) : deployment;
+  const teaser = teaserOf(d, audience);
   const totals = totalsOf(d);
   const shares = totals.byPlatform.filter((share) => share.gpus > 0);
   const city = d.city ?? cityOf(d.address);
@@ -161,7 +162,7 @@ export function presentationOf(deployment: Deployment): PresentationContent {
     },
   ];
 
-  const phases = d.phases.slice(0, LIMITS.rollout).map((phase, i) => ({
+  const phases = (audience === "team" ? d.phases : []).slice(0, LIMITS.rollout).map((phase, i) => ({
     label: phase.name || `Phase ${i + 1}`,
     platform: phase.platform,
     pricing: pricingOf(d, phase),
@@ -252,7 +253,7 @@ export function presentationOf(deployment: Deployment): PresentationContent {
     terms: terms.map((term) => ({ label: cut(term.label, LIMITS.termLabel), value: cut(term.value, LIMITS.termValue) })),
     pricing: priced.length ? pricing : [],
     site: siteOf(d),
-    nextSteps: NEXT_STEPS.slice(0, LIMITS.nextSteps).join("\n"),
+    nextSteps: audience === "public" ? "Review the deployment schedule\nReview the cluster specifications" : NEXT_STEPS.slice(0, LIMITS.nextSteps).join("\n"),
     contactName: teaser.contactName,
     contactEmail: teaser.contactEmail,
   };

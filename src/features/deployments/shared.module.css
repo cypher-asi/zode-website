@@ -10,45 +10,6 @@
   background: var(--color-paper);
 }
 
-.hardware {
-  width: calc(8.5in + 48px);
-  max-width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-}
-
-.hardware summary {
-  padding: 8px 12px;
-  cursor: pointer;
-}
-
-.breakdown {
-  max-height: 32svh;
-  overflow: auto;
-  padding: 0 12px 8px;
-}
-
-.breakdown table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.breakdown caption {
-  padding-block: 8px;
-  font-weight: 600;
-  text-align: start;
-}
-
-.breakdown :is(th, td) {
-  padding: 4px;
-  border-bottom: 1px solid var(--color-border);
-  text-align: end;
-}
-
-.breakdown th:first-child {
-  text-align: start;
-}
-
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -120,4 +81,67 @@ button.action {
   border: 1px solid var(--color-border);
   border-radius: 12px;
   background: var(--color-surface-tint);
+}
+
+/* Only the deployment viewer gets navigation; standalone shared PDFs keep their layout. */
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(0, calc(8.5in + 48px)) minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.viewNav, .viewContent, .rackPicker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.viewNav { align-self: start; justify-self: end; }
+
+.viewNav a, .sheetNav button {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-paper);
+  color: var(--color-black);
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.viewNav [aria-current], .sheetNav [aria-pressed="true"] {
+  background: var(--color-black);
+  color: var(--color-white);
+}
+
+.panel {
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.panel h1, .panel h2 { margin: 0 0 12px; }
+.panel section { margin-top: 20px; }
+.rackPicker > aside { max-width: 100%; }
+.sheetNav { display: flex; gap: 8px; padding: 4px; margin-block: 12px; overflow-x: auto; }
+.sheetScroll { overflow: auto; }
+.sheetScroll table { width: 100%; border-collapse: collapse; }
+.sheetScroll caption { text-align: start; padding-block: 8px; font-weight: 600; }
+.sheetScroll :is(th, td) { padding: 8px; text-align: start; border-bottom: 1px solid var(--color-border); }
+
+@media (max-width: 72rem) {
+  .viewer { grid-template-columns: auto minmax(0, calc(8.5in + 48px)); justify-content: center; }
+}
+@media (max-width: 48rem) {
+  .viewer { display: flex; flex-direction: column; }
+  .viewNav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .viewContent { flex: 1; }
+  .viewer .toolbar { justify-content: start; }
 }

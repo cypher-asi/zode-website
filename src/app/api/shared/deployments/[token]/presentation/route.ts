@@ -12,5 +12,5 @@ export async function GET(request: Request, ctx: RouteContext<"/api/shared/deplo
   const { token } = await ctx.params;
   const deployment = await getSharedDeployment(token);
   if (!deployment || !sharedWithDeployment(deployment, "presentation")) return notFoundResponse();
-  return docPdfResponse(request, deployment, "presentation");
+  return docPdfResponse(request, deployment, "presentation", "public");
 }
