@@ -1,3 +1,4 @@
+import { coreDlc } from "@/features/cluster/model/coreDlc";
 import { phaseCoverage, STATUS_LABELS, type SlotCoverage } from "./coverage";
 import { phasePlan, type PhasePlan } from "./phase";
 import type { PublicSheet } from "./publicSheet";
@@ -66,14 +67,11 @@ export function sharedHardware(deployment: Deployment, lines: readonly BomLine[]
   });
 }
 
-// Prefer a missing identifier to publishing an amount or a note pasted into the SKU field.
-const currencyCodes = new RegExp(Intl.supportedValuesOf("currency").join("|"), "i");
-function publicPartNumber(value: string | null): string {
-  if (!value || value.length > 64 || !/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(value)) return "";
-  if (!/[A-Z]/.test(value) || !/\d/.test(value) || currencyCodes.test(value)) return "";
-  if (/PRIC|COST|QUOTE|TOTAL|DOLLAR|EURO|CENT|DISCOUNT|BUDGET|AMOUNT|MSRP/.test(value)) return "";
-  if (/^\d+(?:E-?\d+|K|M|B|MM|BN|THOUSAND|MILLION|BILLION)$/.test(value)) return "";
-  return value;
+// Private part numbers are free text: even SKU-shaped strings can encode prices.
+// Publish only reviewed catalog constants for their exact slot and identifier.
+// Unknown parts keep their allocation and quantity but no identifier in either view.
+function publicPartNumber({ slotId, partNumber }: BomLine): string {
+  return slotId === "gpu_node" && partNumber === coreDlc.sku ? coreDlc.sku : "";
 }
 
 /** Serializable hardware data for both public views; never forward source line objects. */
@@ -90,7 +88,7 @@ export function publicSheets(deployment: Deployment, lines: readonly BomLine[]):
       coverage.rows.push([phase, label, quantity(row.required, unit === "lot"),
         quantity(row.filled, unit === "lot"), STATUS_LABELS[row.status]]);
       for (const line of row.lines) {
-        detail.rows.push([phase, label, publicPartNumber(line.partNumber), line.quantity]);
+        detail.rows.push([phase, label, publicPartNumber(line), line.quantity]);
       }
     }
   }
