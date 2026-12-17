@@ -129,7 +129,17 @@ button.action {
 
 .panel h1, .panel h2 { margin: 0 0 12px; }
 .panel section { margin-top: 20px; }
-.rackPicker > aside { max-width: 100%; }
+/* Unlike the PDF, a rack can use all the space beside the navigation. */
+.viewer[data-view="rack"] {
+  grid-template-columns: max-content minmax(0, 1fr);
+  max-width: none;
+}
+
+/* Override the cluster builder's floating card width only on the public page. */
+.rackPicker > aside {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
 
 .workbook {
   display: flex;
