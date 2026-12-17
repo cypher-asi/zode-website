@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent } from "react";
-import type { PublicSheet } from "./bom/publicSheet";
+import { SharedBomTable } from "./SharedBomTable";
+import { ITEM_COLUMNS, type PublicSheet } from "./bom/publicSheet";
 import styles from "./shared.module.css";
 
 type Props = { sheets: PublicSheet[] };
@@ -71,7 +72,9 @@ export function SharedWorkbook({ sheets }: Props) {
           <div key={item.name} role="tabpanel" id={`${id}-panel-${i}`} aria-labelledby={`${id}-tab-${i}`}
             hidden={index !== i} className={styles.sheetScroll} tabIndex={0}>
             {index === i && (item.rows.length ? (
-              <table aria-label={item.name}>
+              item.name === "BOM items" && ITEM_COLUMNS.every((column, c) => item.columns[c] === column) ? (
+                <SharedBomTable sheet={item} />
+              ) : <table aria-label={item.name}>
                 <thead><tr>
                   <th scope="col" aria-label="Row number">#</th>
                   {item.columns.map(column => (
