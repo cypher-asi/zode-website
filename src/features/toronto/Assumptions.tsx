@@ -45,7 +45,7 @@ export function Assumptions({ scenario, update, nodeWithIT, equipment }: Props) 
           )}
           {group === "Financing" && (
             <>
-              <Field label="Node cost ($/node)" min={0} max={100000000} step={1}
+              <Field grouped label="Node cost ($/node)" min={0} max={100000000} step={1}
                 value={scenario.nodeCost} onChange={(nodeCost) => update({ ...scenario, nodeCost })} />
               <Field label="IT (%)" min={0} max={100} step={0.1}
                 value={scenario.itPercent ?? DEFAULT_IT_PERCENT} onChange={(itPercent) => update({ ...scenario, itPercent })} />

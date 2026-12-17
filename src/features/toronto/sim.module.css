@@ -35,7 +35,7 @@
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 1px;
 }
-.page :is(header button, select, input[type="number"]) {
+.page :is(header button, select, input:is([type="number"], [type="text"])) {
   color: inherit;
   background: var(--color-bg);
   padding: 6px 10px;
@@ -73,7 +73,7 @@
 .field {
   margin-top: 12px;
 }
-.field input[type="number"] {
+.field input:is([type="number"], [type="text"]) {
   width: 108px;
   text-align: right;
   padding: 5px;
