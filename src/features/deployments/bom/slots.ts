@@ -1,3 +1,4 @@
+import { coreDlc } from "@/features/cluster/model/coreDlc";
 import { switchOptics } from "@/features/cluster/model/build";
 import { FABRICS, PLATFORMS, SUPPORT } from "@/features/cluster/model/catalog";
 import type { PartKind, PlatformId } from "@/features/cluster/model/types";
@@ -81,6 +82,10 @@ const switchTransceivers = (s: Sizing, c: ResolvedConfig) =>
 const aocs = (s: Sizing, c: ResolvedConfig) => when(c.optics === "aoc", links(s));
 const fabricSwitches = (s: Sizing) => s.leaves + s.spines;
 const corePduSpec = "Per feed: 3 horizontal 2U + 2 rear 0U (100 A / 208 V) per compute rack; 60 kW target per network rack";
+const revisedCore = (s: Sizing, c: ResolvedConfig) => c.layout === "core" && s.nodes === 32 && c.storageTbPerNode === 0;
+const corePowerSpec = (s: Sizing, c: ResolvedConfig) => revisedCore(s, c)
+  ? `${corePduSpec}; 3 × 100 A, 208 V three-phase network PDUs per rack per feed (86.5 kW at 80% continuous load)`
+  : corePduSpec;
 const frontEndSwitches = (s: Sizing) => s.storageSwitches + s.storageFabricSwitches;
 const frontEndNics = (s: Sizing, c: ResolvedConfig) => s.nodes * (bill(c)?.frontEndNics ?? 1);
 
@@ -117,7 +122,7 @@ export const SLOTS: readonly Slot[] = [
     unit: "each",
     kinds: ["gpu"],
     qty: (s) => s.nodes,
-    spec: (c) => `${SYSTEMS[c.platform].label}: ${SYSTEMS[c.platform].detail}`,
+    spec: (c, s) => revisedCore(s, c) ? coreDlc.label : `${SYSTEMS[c.platform].label}: ${SYSTEMS[c.platform].detail}`,
   },
   {
     id: "nvl_rack",
@@ -202,7 +207,7 @@ export const SLOTS: readonly Slot[] = [
     label: "Node power cords",
     unit: "each",
     qty: (s, c) => s.nodes * (bill(c)?.powerCords ?? 0),
-    spec: (c) => (c.pdu === "208v_60a" ? "C19 to C20, 16A" : "C19 to C20, 16A, for 415V PDUs"),
+    spec: (c, s) => revisedCore(s, c) ? "C19 to C20, 16A; confirm 208V feed connections" : (c.pdu === "208v_60a" ? "C19 to C20, 16A" : "C19 to C20, 16A, for 415V PDUs"),
   },
   {
     id: "node_integration",
@@ -333,7 +338,7 @@ export const SLOTS: readonly Slot[] = [
     unit: "lot",
     qty: lot,
     spec: (c, s) =>
-      `${count(frontEndNics(s, c) * 2)} front-end ports at ${c.frontEndNic === "b3240" ? "400G" : "200G"}, plus storage and switch uplinks · ${opticsSource(c)}`,
+      `${count(frontEndNics(s, c) * 2)} front-end ports at ${c.frontEndNic === "b3240" ? "400G" : "200G"}, plus ${revisedCore(s, c) ? "switch" : "storage and switch"} uplinks · ${opticsSource(c)}`,
   },
   {
     id: "oob_switch",
@@ -412,7 +417,7 @@ export const SLOTS: readonly Slot[] = [
     section: "storage",
     label: "Capacity storage tier",
     unit: "lot",
-    qty: (_, c) => when(c.capacityTierPb > 0, 1),
+    qty: (s, c) => when(!revisedCore(s, c) && c.capacityTierPb > 0, 1),
     spec: (c) => `${c.capacityTierPb} PB usable S3 object storage, for datasets and checkpoints`,
   },
 
@@ -444,8 +449,8 @@ export const SLOTS: readonly Slot[] = [
     unit: "each",
     kinds: ["pdu"],
     qty: (s) => s.feedPdus,
-    spec: (c) =>
-      c.layout ? corePduSpec : pduSpec(c, c.power === "2n" ? "enough per cabinet to carry it alone" : "one feed, enough per cabinet to carry it"),
+    spec: (c, s) =>
+      c.layout ? corePowerSpec(s, c) : pduSpec(c, c.power === "2n" ? "enough per cabinet to carry it alone" : "one feed, enough per cabinet to carry it"),
   },
   {
     id: "rack_pdu_b",
@@ -454,7 +459,7 @@ export const SLOTS: readonly Slot[] = [
     unit: "each",
     kinds: ["pdu"],
     qty: (s, c) => when(c.power === "2n", s.feedPdus),
-    spec: (c) => c.layout ? corePduSpec : pduSpec(c, "matching the A feed, so either carries each cabinet alone"),
+    spec: (c, s) => c.layout ? corePowerSpec(s, c) : pduSpec(c, "matching the A feed, so either carries each cabinet alone"),
   },
   {
     id: "manifold",
