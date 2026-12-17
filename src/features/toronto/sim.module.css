@@ -278,3 +278,25 @@
   margin: 6px 0 12px;
   overflow-wrap: anywhere;
 }
+
+.amount {
+  text-align: right;
+}
+.amount small,
+.scroll td small {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: normal;
+}
+@container (max-width: 480px) {
+  .bridge section div {
+    flex-wrap: wrap;
+  }
+  .amount {
+    margin-left: auto;
+  }
+  .scroll th[scope="row"] {
+    max-width: 110px;
+    white-space: normal;
+  }
+}

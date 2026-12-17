@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { project, total } from "../src/features/toronto/model.ts";
+import { nodeLine, project, total } from "../src/features/toronto/model.ts";
 
 // Next normally resolves this marker for server components.
 const hooks = registerHooks({
@@ -122,4 +122,24 @@ for (const quote of [defaults, {
   }
   assert.deepEqual(project({ ...reduced, nodes: 64 }), full);
 }
+for (const nodes of [64, 32, 64]) {
+  const { rows } = project({ ...defaults, nodes });
+  const first = rows[0];
+  const rent = nodeLine(-first.rent, first.gross, nodes);
+  close(rent.price, 29200);
+  close(rent.perNode, -2187.5);
+  close(rent.share, -2187.5 / 29200);
+  for (const months of [rows.slice(0, 9), rows.slice(9, 21), rows.slice(-3)]) {
+    const gross = total(months, "gross");
+    const net = nodeLine(total(months, "earnings"), gross, nodes);
+    close(net.price, 29200 * months.length);
+    close(net.share, total(months, "earnings") / gross);
+  }
+}
+const mixed = project({ ...defaults, price: 4, billed: 50, priceCut: 25 }).rows.slice(33, 45);
+const mixedGross = total(mixed, "gross");
+close(nodeLine(mixedGross, mixedGross, 64).price, 8 * 730 * 0.5 * (3 * 4 + 9 * 3));
+assert.deepEqual(nodeLine(0, 0, 0), { perNode: null, price: null, share: null });
+assert.deepEqual(nodeLine(64, 0, 64), { perNode: 1, price: 0, share: null });
+assert.equal(nodeLine(0, 64, 64).share, 0);
 console.log("Toronto cash flow checks passed");
