@@ -7,7 +7,8 @@ export const defaults: Scenario = {
   billed: 100,
   advanceMonths: 48,
   advance: 30,
-  equipment: 46_413_120, // Original loan plus the 48-month advance, excluding rent.
+  nodeCost: 46_413_120 / 64, // Original equipment quote excluding rent.
+  purchasePercent: 100,
   loanYears: 3,
   modelYears: 5,
   priceCut: 0,
