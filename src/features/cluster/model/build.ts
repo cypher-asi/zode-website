@@ -437,7 +437,10 @@ export function buildCluster(config: ClusterConfig, options: BuildOptions = {}):
   const dualFeed = core || (options.dualFeed ?? true);
   for (const rack of racks) {
     const cords = rack.parts.reduce((sum, p) => sum + cordsOf(p.kind, config.platform, config.fabric), 0);
-    rack.pdusPerFeed = core && rack.kind === "compute" ? 5 : pdusPerFeed(core ? Math.max(networkTargetKw, rack.kw) : rack.kw, cords, pdu, dualFeed);
+    const feedKw = core ? Math.max(networkTargetKw, rack.kw) : rack.kw;
+    // CORE64 network cabinets use 17.3 kW units on both independent feeds.
+    const rackPdu = fullCore && rack.kind === "network" ? "208v_60a" : pdu;
+    rack.pdusPerFeed = core && rack.kind === "compute" ? 5 : pdusPerFeed(feedKw, cords, rackPdu, dualFeed);
     rack.feeds = dualFeed ? 2 : 1;
   }
   const feedPdus = racks.reduce((sum, r) => sum + r.pdusPerFeed, 0);
