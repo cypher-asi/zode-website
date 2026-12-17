@@ -48,6 +48,9 @@ export function Simulator({ initial }: Props) {
         <Assumptions scenario={scenario} update={update} nodeWithIT={nodeWithIT} equipment={equipment} />
         <div className={styles.results}>
           <h2>{scenario.modelYears}-year results · {scenario.nodes} nodes</h2>
+          {rows[0].unallocated > 0 && (
+            <p>Insurance and support: {money.format(rows[0].unallocated)}/mo remains unallocated. Set the split in Operating costs.</p>
+          )}
           <p className={styles.funding}>
             Equipment {money.format(equipment)} − advance {money.format(upfront)} · Loan {money.format(loan)}
             {last.balance > 0 && ` · Remaining debt ${money.format(last.balance)}`}

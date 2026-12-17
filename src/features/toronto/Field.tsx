@@ -6,6 +6,7 @@ const decimal = /^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/;
 
 interface Props {
   grouped?: boolean;
+  cents?: boolean;
   label: string;
   value: number;
   max: number;
@@ -14,12 +15,14 @@ interface Props {
   onChange: (value: number) => void;
 }
 
-export function Field({ grouped = false, label, value, min, max, step, onChange }: Props) {
+export function Field({ grouped = false, cents = false, label, value, min, max, step, onChange }: Props) {
+  const wholeNumbers = min === 1 && step === 1;
   const [draft, setDraft] = useState<string | null>(null);
   function edit(input: HTMLInputElement) {
     setDraft(input.value);
     if (!grouped) {
-      if (input.validity.valid) onChange(input.valueAsNumber);
+      const amount = input.valueAsNumber;
+      if (input.validity.valid && (!cents || Math.round(amount * 100) / 100 === amount)) onChange(amount);
       return;
     }
     const text = input.value.trim();
@@ -37,7 +40,7 @@ export function Field({ grouped = false, label, value, min, max, step, onChange 
           inputMode={grouped ? "decimal" : undefined}
           min={min}
           max={max}
-          step={min === 1 ? 1 : "any"}
+          step={wholeNumbers || cents ? step : "any"}
           required
           value={draft ?? (grouped ? groupedNumber.format(value) : value)}
           onFocus={(e) => {
@@ -62,7 +65,7 @@ export function Field({ grouped = false, label, value, min, max, step, onChange 
       />
       <small>
         Enter {min} to {max}
-        {min === 1 && " (whole numbers)"}
+        {wholeNumbers && " (whole numbers)"}
       </small>
     </div>
   );

@@ -1,16 +1,11 @@
 import { labels, money } from "./results";
-import type { Metric, Month } from "./model";
+import { operatingCosts, type Metric, type Month } from "./model";
 import styles from "./sim.module.css";
 
 const sections: Record<string, Metric[]> = {
   "Operating P&L": [
     "gross",
-    "rent",
-    "power",
-    "support",
-    "software",
-    "contingency",
-    "sla",
+    ...operatingCosts,
     "opex",
     "ebitda",
     "interest",
@@ -33,7 +28,7 @@ export function Bridge({ month }: Props) {
             const subtract =
               key === "advance" ||
               (name === "Operating P&L" &&
-                ["rent", "power", "support", "software", "contingency", "sla", "interest"].includes(key)) ||
+                (operatingCosts.includes(key) || key === "interest")) ||
               (key === "principal" && name === "After interest to cash");
             return (
               <div
