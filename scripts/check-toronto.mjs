@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { nodeLine, project, total } from "../src/features/toronto/model.ts";
+import { nodeLine, operatingCosts, project, total } from "../src/features/toronto/model.ts";
 
 // Next normally resolves this marker for server components.
 const hooks = registerHooks({
@@ -142,4 +142,21 @@ close(nodeLine(mixedGross, mixedGross, 64).price, 8 * 730 * 0.5 * (3 * 4 + 9 * 3
 assert.deepEqual(nodeLine(0, 0, 0), { perNode: null, price: null, share: null });
 assert.deepEqual(nodeLine(64, 0, 64), { perNode: 1, price: 0, share: null });
 assert.equal(nodeLine(0, 64, 64).share, 0);
+for (const [nodes, price] of [[64, 5], [32, 5], [64, 3], [32, 3]]) {
+  const { rows } = project({ ...defaults, nodes, price });
+  if (price === 3) {
+    assert.equal(rows[0].opex.toFixed(2), (333082.30 * nodes / 64).toFixed(2));
+    assert.equal(total(rows.slice(0, 9), "opex").toFixed(2), (2997740.70 * nodes / 64).toFixed(2));
+  }
+  const years = Object.values(Object.groupBy(rows, (row) => row.month.slice(-4)));
+  for (const period of [...rows.map((row) => [row]), ...years]) {
+    const gross = total(period, "gross");
+    const expense = total(period, "opex");
+    const lines = operatingCosts.map((key) => total(period, key));
+    close(lines.reduce((sum, amount) => sum + amount, 0), expense);
+    const details = lines.map((amount) => nodeLine(amount, gross, nodes));
+    close(details.reduce((sum, line) => sum + line.perNode, 0), expense / nodes);
+    close(details.reduce((sum, line) => sum + line.share, 0), expense / gross);
+  }
+}
 console.log("Toronto cash flow checks passed");

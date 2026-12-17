@@ -300,3 +300,20 @@
     white-space: normal;
   }
 }
+
+.disclosure {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: inherit;
+}
+.disclosure:hover {
+  text-decoration: underline;
+}
+.scroll th.expense {
+  padding-left: 28px;
+  font-weight: normal;
+}

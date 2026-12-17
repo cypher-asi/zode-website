@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { labels, money, nodeDetail, type Selection } from "./results";
-import { total, type Metric } from "./model";
+import { operatingCosts, total, type Metric } from "./model";
 import styles from "./sim.module.css";
 
 const groups: Record<string, Metric[]> = {
@@ -26,6 +26,11 @@ interface Props extends Selection {
 export function Schedule({ nodes, rows, index, select, inspect }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<"Monthly" | "Annual">("Monthly");
+  const [expanded, setExpanded] = useState(false);
+  const visibleGroups = Object.entries(groups).map(([name, metrics]) => ({
+    name,
+    metrics: metrics.flatMap((key) => key === "opex" && expanded ? [key, ...operatingCosts] : [key]),
+  }));
   const monthly = view === "Monthly";
   const years = rows.map((row) => row.month.slice(-4));
   const year = years[index];
@@ -98,7 +103,7 @@ export function Schedule({ nodes, rows, index, select, inspect }: Props) {
               ))}
             </tr>
           </thead>
-          {Object.entries(groups).map(([name, metrics]) => (
+          {visibleGroups.map(({ name, metrics }) => (
             <tbody key={name} className={name === "Net cash" ? styles.cashSummary : undefined}>
               <tr>
                 <th scope="rowgroup" colSpan={1 + months.length + summaries.length}>
@@ -107,7 +112,18 @@ export function Schedule({ nodes, rows, index, select, inspect }: Props) {
               </tr>
               {metrics.map((key) => (
                 <tr key={key}>
-                  <th scope="row">{scheduleLabels[key]}</th>
+                  <th scope="row" className={operatingCosts.includes(key) ? styles.expense : undefined}>
+                    {key === "opex" ? (
+                      <button
+                        type="button"
+                        className={styles.disclosure}
+                        aria-expanded={expanded}
+                        onClick={() => setExpanded((open) => !open)}
+                      >
+                        <span aria-hidden="true">{expanded ? "▾" : "▸"}</span> {scheduleLabels[key]}
+                      </button>
+                    ) : scheduleLabels[key]}
+                  </th>
                   {months.map((row, i) => (
                     <td key={row.month} data-selected={start + i === index}>
                       {money.format(row[key])}

@@ -106,3 +106,5 @@ export function nodeLine(amount: number, gross: number, nodes: number) {
   const price = nodes > 0 ? gross / nodes : null;
   return { perNode, price, share: price && perNode !== null ? perNode / price : null };
 }
+
+export const operatingCosts: readonly Metric[] = ["rent", "power", "support", "software", "contingency", "sla"];
