@@ -73,6 +73,9 @@
 .field {
   margin-top: 12px;
 }
+.field select {
+  width: 108px;
+}
 .field input:is([type="number"], [type="text"]) {
   width: 108px;
   text-align: right;

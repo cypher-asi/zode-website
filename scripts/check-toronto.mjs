@@ -220,4 +220,40 @@ for (const [nodes, price] of [[64, 5], [32, 5], [64, 3], [32, 3]]) {
     close(lines.reduce((sum, amount) => sum + amount, 0), expense);
   }
 }
+assert.equal(defaults.mode, "Finance");
+assert.equal(defaults.residualPercent, null);
+assert.deepEqual(project({ ...defaults, residualPercent: 0 }), baseline);
+for (const residualPercent of [-1, 101, NaN, Infinity]) {
+  assert.throws(() => project({ ...defaults, residualPercent }), RangeError);
+}
+for (const rate of [0, defaults.rate]) {
+  for (const residualPercent of [0, 12.5, 100]) {
+    const terms = { ...defaults, residualPercent, rate };
+    const finance = project(terms);
+    const lease = project({ ...terms, mode: "Lease" });
+    const residual = loan * residualPercent / 100;
+    const regular = (loan - residual) / 36;
+    close(finance.rows[35].balloon, residual);
+    close(lease.rows[35].returned, residual);
+    close(lease.rows[35].payment, regular + (regular + residual) * rate / 1200);
+    close(finance.rows[35].payment, lease.rows[35].payment + residual);
+    close(lease.value, finance.value + residual);
+    close(lease.roi, lease.value / equipment);
+    close(total(lease.rows, "cash"), total(finance.rows, "cash") + residual);
+    for (const result of [finance, lease]) {
+      close(total(result.rows, "principal"), loan - (result === lease ? residual : 0));
+      close(total(result.rows, "interest"), (36 * residual + 666 * regular) * rate / 1200);
+      close(result.rows[35].balance, 0);
+      result.rows.forEach((row, i) => {
+        close(row.opening - row.balance, row.principal + row.returned);
+        close(row.cash, row.earnings - row.advance + row.credit - row.principal);
+        if (i !== 35) close(row.balloon + row.returned, 0);
+        if (i >= 36) close(row.payment, 0);
+      });
+    }
+    const early = project({ ...terms, mode: "Lease", modelYears: 1 });
+    close(total(early.rows, "balance"), residual + regular * 24);
+    close(early.value, early.profit - equipment);
+  }
+}
 console.log("Toronto cash flow checks passed");

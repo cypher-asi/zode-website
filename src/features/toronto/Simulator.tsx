@@ -14,7 +14,7 @@ export function Simulator({ initial }: Props) {
   const [scenario, setScenario] = useState(initial);
   const [index, select] = useState(0);
   const picker = useRef<HTMLSelectElement>(null);
-  const { rows, nodeWithIT, equipment, upfront, loan, revenue, profit, value, roi } = project(scenario);
+  const { rows, nodeWithIT, equipment, upfront, loan, residual, revenue, profit, value, roi } = project(scenario);
   const current = rows[index];
   const last = rows[rows.length - 1];
   const high = Math.max(0, ...rows.map((r) => r.cash));
@@ -50,17 +50,18 @@ export function Simulator({ initial }: Props) {
         <div className={styles.results}>
           <h2>{scenario.modelYears}-year results · {scenario.nodes} nodes</h2>
           <p className={styles.funding}>
-            Equipment {money.format(equipment)} − advance {money.format(upfront)} · Loan {money.format(loan)}
-            {last.balance > 0 && ` · Remaining debt ${money.format(last.balance)}`}
+            Equipment {money.format(equipment)} − advance {money.format(upfront)} · {scenario.mode} {money.format(loan)}
+            {` · ${scenario.mode === "Lease" ? "Noncash return" : "Final balloon"} at term end ${money.format(residual)}`}
+            {last.balance > 0 && ` · Remaining balance ${money.format(last.balance)}`}
           </p>
           <div className={styles.stats} aria-live="polite">
             <div>Total revenue<strong>{money.format(revenue)}</strong></div>
             <div>Net profit before depreciation &amp; tax<strong>{money.format(profit)}</strong></div>
-            <div>Total value generated<strong>{money.format(value)}</strong>Net profit less equipment cost</div>
+            <div>Total value generated<strong>{money.format(value)}</strong>Net profit less equipment cost{scenario.mode === "Lease" && " net of modeled return"}</div>
             <div>ROI on equipment<strong>{roi === null ? "N/A" : `${(roi * 100).toFixed(2)}%`}</strong>
               {roi === null ? "No equipment cost" : "Value divided by equipment cost"}
             </div>
-            <div>Net cash after debt<strong>{money.format(last.cumulative)}</strong></div>
+            <div>Net cash after payments<strong>{money.format(last.cumulative)}</strong></div>
             <div>{current.month} net cash<strong>{money.format(current.cash)}</strong></div>
           </div>
           <div className={styles.chart} role="group" aria-label="Monthly net cash">
@@ -112,25 +113,31 @@ export function Simulator({ initial }: Props) {
         <summary>Model assumptions</summary>
         <p>
           Each node has 8 GPUs billed for 730 hours per month at the selected utilization. The price cut
-          compounds in the first month after the loan term and every 12 months thereafter, even with no debt.
+          compounds in the first month after the funding term and every 12 months thereafter, even with no debt.
           Rent, power and software rise each January from 2028. Contingency applies to rent, power, software, insurance and support;
           SLA applies to gross revenue. Net profit is revenue less operating costs and interest.
         </p>
         <p>
           The advance equals the selected percentage of starting monthly revenue times coverage months.
-          It reduces the equipment loan to a minimum of zero. Equal monthly offsets continue through coverage;
+          It reduces the funded amount to a minimum of zero. Equal monthly offsets continue through coverage;
           negative collections represent credits owed to the customer. Rent is funded separately and credited
           evenly over 24 months. Neither prepayment changes profit.
         </p>
         <p>
-          Net cash starts after upfront transactions: collections less operating costs and debt payments,
-          plus rent credits. Principal is equal each month; interest uses opening debt at the annual rate
-          divided by 12. Only months shown count, with no early payoff. Value deducts the full equipment
-          cost from profit, not principal again. ROI covers the entire model, not an annual rate.
+          Net cash starts after upfront transactions: collections less operating costs and funding payments,
+          plus rent credits. Equal principal installments exclude the residual. Interest uses the full
+          opening balance, including residual, at the annual rate divided by 12. Finance includes the balloon
+          in final principal and payment. Lease clears the residual by equipment return without a cash payment.
+          Only months shown count, with no early settlement.
+        </p>
+        <p>
+          Value deducts equipment cost from profit, less any noncash return within the projection.
+          ROI divides value by full equipment cost for the whole model, not annually. Operations after a
+          lease return assume continued capacity without replacement costs.
         </p>
         <p>
           Schedule totals sum unrounded flows for modeled months in the selected calendar year.
-          Opening debt uses the first month; closing debt and cumulative cash use the last.
+          Opening balance uses the first month; closing balance and cumulative cash use the last.
           GPU prices are not summed. Displayed cents may differ by rounding. Excludes depreciation, taxes, corporate
           overhead, fees and resale. Edits are not saved.
         </p>
