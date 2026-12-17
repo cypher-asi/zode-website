@@ -1,7 +1,8 @@
 import { coreDlc } from "@/features/cluster/model/coreDlc";
 import { phaseCoverage, STATUS_LABELS, type SlotCoverage } from "./coverage";
 import { phasePlan, type PhasePlan } from "./phase";
-import type { PublicSheet } from "./publicSheet";
+import { ITEM_COLUMNS, type PublicSheet } from "./publicSheet";
+import { SLOT_SECTIONS } from "./slots";
 import type { BomLine } from "./types";
 import type { Deployment } from "@/features/deployments/types";
 
@@ -70,8 +71,8 @@ export function sharedHardware(deployment: Deployment, lines: readonly BomLine[]
 // Private part numbers are free text: even SKU-shaped strings can encode prices.
 // Publish only reviewed catalog constants for their exact slot and identifier.
 // Unknown parts keep their allocation and quantity but no identifier in either view.
-function publicPartNumber({ slotId, partNumber }: BomLine): string {
-  return slotId === "gpu_node" && partNumber === coreDlc.sku ? coreDlc.sku : "";
+function verifiedPart({ slotId, partNumber }: BomLine): string {
+  return slotId === "gpu_node" && partNumber === coreDlc.sku ? coreDlc.label : "";
 }
 
 /** Serializable hardware data for both public views; never forward source line objects. */
@@ -79,16 +80,33 @@ export function publicSheets(deployment: Deployment, lines: readonly BomLine[]):
   const coverage: PublicSheet = {
     name: "Coverage", columns: ["Phase", "Hardware", "Required", "Allocated", "Status"], rows: [],
   };
+  const headings: NonNullable<PublicSheet["headings"]> = {};
   const detail: PublicSheet = {
-    name: "BOM items", columns: ["Phase", "Hardware", "Part number", "Units"], rows: [],
+    name: "BOM items", columns: [...ITEM_COLUMNS], rows: [], headings,
   };
+  function heading(kind: "phase" | "section", label: string) {
+    headings[detail.rows.length] = kind;
+    detail.rows.push([label, "", "", "", ""]);
+  }
   for (const { phase, slots } of publicPhases(deployment, lines)) {
     for (const row of slots) {
       const { label, unit } = row.slot; // Static catalog labels only.
       coverage.rows.push([phase, label, quantity(row.required, unit === "lot"),
         quantity(row.filled, unit === "lot"), STATUS_LABELS[row.status]]);
-      for (const line of row.lines) {
-        detail.rows.push([phase, label, publicPartNumber(line), line.quantity]);
+    }
+    heading("phase", `Phase ${phase}`);
+    for (const section of SLOT_SECTIONS) {
+      const rows = slots.filter(({ slot }) => slot.section === section.id);
+      if (!rows.length) continue;
+      heading("section", section.label);
+      for (const row of rows) {
+        const spec = row.spec ?? "";
+        const count = row.lines.length;
+        if (!count) detail.rows.push([row.label, spec, "Not allocated", "", ""]);
+        row.lines.forEach((line, index) => {
+          const allocation = count > 1 ? `Line ${index + 1} of ${count}` : "Allocated";
+          detail.rows.push([row.label, spec, allocation, verifiedPart(line), line.quantity]);
+        });
       }
     }
   }
