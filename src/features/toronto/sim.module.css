@@ -279,24 +279,29 @@
   overflow-wrap: anywhere;
 }
 
-.amount {
-  text-align: right;
-}
-.amount small,
-.scroll td small {
-  display: block;
-  font-size: var(--text-xs);
-  font-weight: normal;
-}
 @container (max-width: 480px) {
   .bridge section div {
     flex-wrap: wrap;
-  }
-  .amount {
-    margin-left: auto;
   }
   .scroll th[scope="row"] {
     max-width: 110px;
     white-space: normal;
   }
+}
+
+.disclosure {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: inherit;
+}
+.disclosure:hover {
+  text-decoration: underline;
+}
+.scroll th.expense {
+  padding-left: 28px;
+  font-weight: normal;
 }
