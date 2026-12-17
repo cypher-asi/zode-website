@@ -47,7 +47,7 @@ const cut = (text: string, max: number): string => (text.length <= max ? text : 
  * internal (notes, credit, the data room) goes in: it opens for anyone who can
  * open the deployment.
  */
-export function teaserOf(deployment: Deployment, audience: DocumentAudience = "team"): TeaserContent {
+export function teaserOf(deployment: Deployment, audience: DocumentAudience = "team", vendor?: string): TeaserContent {
   const d = audience === "public" ? publicDocumentDeployment(deployment) : deployment;
   const contact = OFFER_CONTACT;
   const totals = totalsOf(d);
@@ -121,6 +121,7 @@ export function teaserOf(deployment: Deployment, audience: DocumentAudience = "t
     { label: "Networking", value: networkingLabel(d.networking) },
     { label: "Cooling", value: coolingLabel(d.cooling) },
     { label: "Storage", value: d.storageTbPerNode ? `${formatTb(d.storageTbPerNode)} per node` : "On request" },
+    ...(vendor ? [{ label: "Vendor", value: vendor }] : []),
     ...(place ? [{ label: "Location", value: place }] : []),
   ]
     .slice(0, LIMITS.specs)

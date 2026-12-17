@@ -1,3 +1,4 @@
+import { isDataCenterShare } from "@/features/deployments/dataCenter";
 import { notFoundResponse } from "@/features/data-room/http";
 import { getSharedDeployment } from "@/features/deployments/deployments";
 import { docPdfResponse } from "@/features/deployments/docs";
@@ -12,5 +13,6 @@ export async function GET(request: Request, ctx: RouteContext<"/api/shared/deplo
   const { token } = await ctx.params;
   const deployment = await getSharedDeployment(token);
   if (!deployment || !sharedWithDeployment(deployment, "teaser")) return notFoundResponse();
-  return docPdfResponse(request, deployment, "teaser", "public");
+  const vendor = deployment.platform === "b300" && isDataCenterShare(deployment) ? "Super Micro" : undefined;
+  return docPdfResponse(request, deployment, "teaser", "public", vendor);
 }

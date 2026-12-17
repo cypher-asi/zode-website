@@ -51,7 +51,7 @@ export const metadata: Metadata = {
 
 export default function SharedDeploymentPage(props: Props) {
   return <main className={styles.page}>
-    <Suspense fallback={<p role="status">Loading deployment…</p>}><SharedDeployment {...props} /></Suspense>
+    <Suspense fallback={null}><SharedDeployment {...props} /></Suspense>
   </main>;
 }
 
@@ -88,7 +88,7 @@ async function SharedDeployment({ params, searchParams }: Props) {
         <Link key={key} href={`${path}?view=${key}`} prefetch={false} aria-current={key === active ? "page" : undefined}>{label}</Link>)}
     </nav>
     <div className={styles.viewContent}>
-      {active === "teaser" && <SharedPdf url={`${sharedTeaserPath(token)}?v=${encodeURIComponent(deployment.updatedAt)}`} />}
+      {active === "teaser" && <SharedPdf quiet url={`${sharedTeaserPath(token)}?v=${encodeURIComponent(deployment.updatedAt)}`} />}
       {active === "bom" && <Suspense fallback={<p role="status">Loading bill of materials…</p>}><BomView deployment={deployment} /></Suspense>}
       {active === "rack" && <RackView deployment={deployment} />}
       {active === "data-center" && <section className={styles.panel}>

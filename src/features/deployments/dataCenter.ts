@@ -10,8 +10,14 @@ const documents = [
 // deployments.share_token is unique. Pin its digest so a rotated link cannot inherit the grant.
 const authorizedShare = "a003622c80a1b60e9cbbdc8918f49272664426a5b52384c834778cfaf5c140e3";
 
-export function dataCenterDocuments(deployment: Pick<Deployment, "access" | "shareToken"> | null) {
-  if (!deployment?.shareToken || deployment.access !== "public" || !process.env.BLOB_READ_WRITE_TOKEN) return [];
+type SharedLink = Pick<Deployment, "access" | "shareToken"> | null;
+
+export function isDataCenterShare(deployment: SharedLink): boolean {
+  if (!deployment?.shareToken || deployment.access !== "public") return false;
   const fingerprint = createHash("sha256").update(deployment.shareToken).digest("hex");
-  return fingerprint === authorizedShare ? documents : [];
+  return fingerprint === authorizedShare;
+}
+
+export function dataCenterDocuments(deployment: SharedLink) {
+  return process.env.BLOB_READ_WRITE_TOKEN && isDataCenterShare(deployment) ? documents : [];
 }

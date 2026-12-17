@@ -38,7 +38,9 @@ interface PageSize {
   height: number;
 }
 
-export default function PdfViewer({ url, zoom, onFitScale }: Omit<ViewerProps, "file">): ReactElement {
+type PdfViewerProps = Omit<ViewerProps, "file"> & { quiet?: boolean };
+
+export default function PdfViewer({ url, zoom, onFitScale, quiet }: PdfViewerProps): ReactElement {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollId = useId();
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -147,7 +149,7 @@ export default function PdfViewer({ url, zoom, onFitScale }: Omit<ViewerProps, "
         onContextMenu={(event) => event.preventDefault()}
       >
         {error ? <div className={styles.status}>{error}</div> : null}
-        {!error && !doc ? <div className={styles.status}>Loading PDF…</div> : null}
+        {!quiet && !error && !doc ? <div className={styles.status}>Loading PDF…</div> : null}
         {doc ? (
           <>
             <div className={styles.pdfPages} style={{ padding: PADDING, gap: PAGE_GAP }}>

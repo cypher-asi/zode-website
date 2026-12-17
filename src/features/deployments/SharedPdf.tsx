@@ -10,13 +10,18 @@ const PdfViewer = dynamic(() => import("@/features/data-room/viewers/PdfViewer")
   loading: () => <div className={viewer.status}>Loading PDF…</div>,
 });
 
+const QuietPdfViewer = dynamic(() => import("@/features/data-room/viewers/PdfViewer"), { ssr: false });
+
+type SharedPdfProps = { url: string; quiet?: boolean };
+
 const ignoreFit = () => {};
 
 /** A shared deployment's PDF, drawn by the data room's viewer since the site's CSP forbids framing it. */
-export function SharedPdf({ url }: { url: string }): ReactElement {
+export function SharedPdf({ url, quiet }: SharedPdfProps): ReactElement {
+  const Viewer = quiet ? QuietPdfViewer : PdfViewer;
   return (
     <div className={styles.frame}>
-      <PdfViewer url={url} zoom="fit" onFitScale={ignoreFit} />
+      <Viewer quiet={quiet} url={url} zoom="fit" onFitScale={ignoreFit} />
     </div>
   );
 }
