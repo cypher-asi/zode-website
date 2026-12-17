@@ -129,10 +129,10 @@ button.action {
 
 .panel h1, .panel h2 { margin: 0 0 12px; }
 .panel section { margin-top: 20px; }
-/* Unlike the PDF, a rack can use all the space beside the navigation. */
-.viewer[data-view="rack"] {
-  grid-template-columns: max-content minmax(0, 1fr);
-  max-width: none;
+
+/* Match PdfViewer's page inset inside the same centered document frame. */
+.viewer[data-view="rack"] .panel {
+  padding-inline: 24px;
 }
 
 /* Override the cluster builder's floating card width only on the public page. */
