@@ -103,10 +103,10 @@ export function Simulator({ initial }: Props) {
               ))}
             </select>
           </header>
-          <Bridge nodes={scenario.nodes} month={current} />
+          <Bridge month={current} />
         </div>
       </div>
-      <Schedule nodes={scenario.nodes} rows={rows} index={index} select={select} inspect={inspect} />
+      <Schedule rows={rows} index={index} select={select} inspect={inspect} />
       <details className={styles.notes}>
         <summary>Model assumptions</summary>
         <p>

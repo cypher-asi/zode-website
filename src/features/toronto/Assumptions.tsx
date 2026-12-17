@@ -1,11 +1,12 @@
 import { Field } from "./Field";
-import { QUOTE_NODES, type Scenario } from "./model";
+import { NODE_HOURS, QUOTE_NODES, type Scenario } from "./model";
 import styles from "./sim.module.css";
 
+const MAX_RATE = 25;
 const groups: Record<string, [keyof Scenario, string, number, number, number?][]> = {
   Contract: [
     ["modelYears", "Model duration (years)", 10, 1, 1],
-    ["price", "$/GPU-hour", 25, 0.01],
+    ["price", "$/GPU-hour", MAX_RATE, 0.01],
     ["billed", "Billed utilization (%)", 100, 0.1],
     ["nodes", "B300 nodes", 512, 1, 1],
     ["advanceMonths", "Advance coverage (months)", 120, 1, 1],
@@ -41,6 +42,16 @@ export function Assumptions({ scenario, update }: Props) {
           {group === "Operating costs" && (
             <p>Enter dollar amounts for {QUOTE_NODES} nodes. Results scale to {scenario.nodes} nodes.</p>
           )}
+          {group === "Contract" && (
+            <Field
+              label="Price per node ($/mo at 100%)"
+              min={0}
+              max={MAX_RATE * NODE_HOURS}
+              step={100}
+              value={Number((scenario.price * NODE_HOURS).toFixed(2))}
+              onChange={(monthly) => update({ ...scenario, price: monthly / NODE_HOURS })}
+            />
+          )}
           {fields.map(([key, label, max, step, min = 0]) => (
             <Field
               key={key}
@@ -48,7 +59,7 @@ export function Assumptions({ scenario, update }: Props) {
               min={min}
               max={max}
               step={step}
-              value={scenario[key]}
+              value={key === "price" ? Number(scenario.price.toFixed(8)) : scenario[key]}
               onChange={(value) => update({ ...scenario, [key]: value })}
             />
           ))}

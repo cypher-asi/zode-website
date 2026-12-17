@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { labels, money, nodeDetail, type Selection } from "./results";
+import { labels, money, type Selection } from "./results";
 import { operatingCosts, total, type Metric } from "./model";
 import styles from "./sim.module.css";
 
@@ -12,18 +12,16 @@ const groups: Record<string, Metric[]> = {
 
 const scheduleLabels = {
   ...labels,
-  gross: "Gross revenue / node price",
   interest: "Interest expense",
   principal: "Principal repayment",
   payment: "Total loan payment",
 };
 
 interface Props extends Selection {
-  nodes: number;
   inspect: (index: number) => void;
 }
 
-export function Schedule({ nodes, rows, index, select, inspect }: Props) {
+export function Schedule({ rows, index, select, inspect }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<"Monthly" | "Annual">("Monthly");
   const [expanded, setExpanded] = useState(false);
@@ -84,10 +82,6 @@ export function Schedule({ nodes, rows, index, select, inspect }: Props) {
           )}
         </div>
       </header>
-      <p className={styles.funding}>
-        {nodes} nodes · Below each total: amount per node · % of billed node price
-        (gross revenue per node for the months in that column). Debt balances and cumulative cash are snapshots.
-      </p>
       <div key={view} className={styles.scroll} ref={scroll}>
         <table aria-label={monthly ? `Monthly schedule for ${year}` : "Annual schedule"} data-monthly={monthly}>
           <thead>
@@ -127,7 +121,6 @@ export function Schedule({ nodes, rows, index, select, inspect }: Props) {
                   {months.map((row, i) => (
                     <td key={row.month} data-selected={start + i === index}>
                       {money.format(row[key])}
-                      {key !== "price" && <small>{nodeDetail(row[key], row.gross, nodes)}</small>}
                     </td>
                   ))}
                   {summaries.map(({ label, months }) => {
@@ -136,7 +129,6 @@ export function Schedule({ nodes, rows, index, select, inspect }: Props) {
                     return (
                       <td key={label}>
                         {money.format(amount)}
-                        <small>{nodeDetail(amount, total(months, "gross"), nodes)}</small>
                       </td>
                     );
                   })}
