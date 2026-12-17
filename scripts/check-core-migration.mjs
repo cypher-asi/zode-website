@@ -168,4 +168,32 @@ assert.match(direct.lines.find(l => l.id === activeSystem.id).notes, /NVSwitches
 assert.deepEqual(direct.report, filled.report);
 await applyCoreOffer(sql);
 assert.deepEqual(await snapshot(), direct);
+const { supplementCore } = await import('./bom-quotes/core-supplement.mjs');
+// The supplement must respect prior manual quantities and never stack two lots.
+await db.exec('begin');
+await sql`insert into deployment_bom_lines(deployment_id,phase_id,slot_id,quantity,unit_usd,description)
+  values (${CORE_ID}, ${p.id}, 'cabinet', 3, 10, 'Manual cabinets'),
+         (${CORE_ID}, ${p.id}, 'wan_optics', 1, 100, 'Existing WAN lot')`;
+await supplementCore(sql, CORE_ID);
+const partial = (await snapshot()).report.rack_cabinets[0];
+assert.equal(partial.slot_coverage.find(r => r.slot_id === 'wan_optics').usd, 100);
+assert.equal(partial.slot_coverage.find(r => r.slot_id === 'cabinet').usd, 8 * 4269.99 + 30);
+await db.exec('rollback');
+await supplementCore(sql, CORE_ID);
+const supplemented = await snapshot();
+const [rack] = supplemented.report.rack_cabinets;
+const addedCosts = { frontend_optics: 203542.65, wan_optics: 8484.51, cabinet: 46969.89 };
+for (const [id, amount] of Object.entries(addedCosts)) {
+  const row = rack.slot_coverage.find(r => r.slot_id === id);
+  assert.equal(row.usd, amount);
+  assert.equal(row.status, 'covered');
+  assert.equal(row.required, row.allocated);
+}
+assert.equal(supplemented.report.bom_total_usd, 47882091.82); // Manual storage fixture
+assert.equal(Math.round((47977166.20 + supplemented.report.bom_total_usd - direct.report.bom_total_usd) * 100), 4823616325);
+assert.equal(rack.unquoted, 0);
+assert.equal(rack.slot_coverage.find(s => s.slot_id === 'console_server').status, 'missing');
+assert.equal(rack.slot_coverage.find(s => s.slot_id === 'storage_switch_power_cord').excluded_from_pricing, true);
+await supplementCore(sql, CORE_ID);
+assert.deepEqual(await snapshot(), supplemented);
 await db.close();

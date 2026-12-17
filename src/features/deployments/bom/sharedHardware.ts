@@ -1,4 +1,4 @@
-import { phaseCoverage } from "./coverage";
+import { phaseCoverage, STATUS_LABELS, type SlotCoverage } from "./coverage";
 import { phasePlan } from "./phase";
 import type { BomLine } from "./types";
 import type { Deployment } from "@/features/deployments/types";
@@ -14,16 +14,27 @@ const publicSlots = new Set([
   "spare_nodes", "spare_optics",
 ]);
 
+export function excludedFromPricing(core64: boolean, row: SlotCoverage): boolean {
+  return core64 && row.slot.id === "storage_switch_power_cord" && row.lines.length === 0;
+}
+
+// A lot covers the slot as a whole, regardless of how many components its lines contain.
+function quantity(value: number, lot: boolean) {
+  return lot && value > 0 ? "1 lot" : value;
+}
+
 export function sharedHardware(deployment: Deployment, lines: readonly BomLine[]) {
   return deployment.phases.map((phase, index) => {
     const { sizing, config } = phasePlan(deployment, phase);
+    const core64 = config.layout === "core" && sizing.nodes === 64;
     const { slots } = phaseCoverage(sizing, config, lines.filter((line) => line.phaseId === phase.id));
     return {
       phase: index + 1,
-      rows: slots.filter(({ slot }) => publicSlots.has(slot.id)).map(({ slot, required, filled }) => ({
-        label: slot.label,
-        required: slot.unit === "lot" && required > 0 ? null : required,
-        allocated: slot.unit === "lot" && filled > 0 ? null : filled,
+      rows: slots.filter(({ slot }) => publicSlots.has(slot.id)).map((row) => ({
+        label: row.slot.label,
+        required: quantity(row.required, row.slot.unit === "lot"),
+        allocated: quantity(row.filled, row.slot.unit === "lot"),
+        status: excludedFromPricing(core64, row) ? "Excluded from pricing" : STATUS_LABELS[row.status],
       })),
     };
   });
