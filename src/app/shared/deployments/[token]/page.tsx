@@ -61,7 +61,7 @@ async function SharedDeployment({ params, searchParams }: Props) {
   const requested = (await searchParams).view;
   const active = requested === "rack" || requested === "bom" ? requested : teaser ? "teaser" : "bom";
   const path = sharePath(token);
-  return <div className={styles.viewer}>
+  return <div className={styles.viewer} data-view={active}>
     <nav className={styles.viewNav} aria-label="Deployment views">
       {Object.entries(views).map(([key, label]) => (key !== "teaser" || teaser) &&
         <Link key={key} href={`${path}?view=${key}`} prefetch={false} aria-current={key === active ? "page" : undefined}>{label}</Link>)}
