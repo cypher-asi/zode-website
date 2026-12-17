@@ -193,6 +193,43 @@ button.action {
 .sheetScroll thead .units { z-index: 3; }
 .sheetScroll td.units { background: var(--color-paper); }
 
+.bomTable { table-layout: fixed; }
+.sheetScroll .bomTable th:first-child {
+  width: auto;
+  text-align: start;
+}
+.bomTable .units { width: 4.5rem; vertical-align: top; }
+.sheetScroll .bomTable th[scope="row"] { color: var(--color-black); background: var(--color-paper); font-weight: 400; }
+.sheetScroll .bomTable [data-heading="phase"] th {
+  background: var(--color-black);
+  color: var(--color-white);
+}
+.bomTable [data-heading="section"] th {
+  font-size: var(--caps-size);
+  letter-spacing: var(--caps-tracking);
+  text-transform: uppercase;
+}
+.bomTable [data-heading] th { overflow-wrap: anywhere; }
+.hardwareDetails {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 4px 16px;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.hardwareDetails > :only-child { grid-column: 1 / -1; }
+.allocation, .part {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  font-size: 0.875em;
+}
+@media (max-width: 38rem) {
+  .hardwareDetails { grid-template-columns: minmax(0, 1fr); }
+  .sheetScroll .bomTable :is(th, td) { padding: 6px 8px; }
+  .bomTable .units { width: 3.5rem; }
+}
+
 @media (max-width: 76rem) {
   .viewer { display: flex; flex-direction: column; max-width: calc(8.5in + 48px); }
   .viewNav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
