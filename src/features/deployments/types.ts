@@ -117,7 +117,7 @@ export interface Deployment {
   leaseGuarantee: boolean;
   /** Internal: only in the portal, never in a PDF or behind the public link. */
   notes: string | null;
-  /** Shown wherever the deployment is, its public link included. */
+  /** Included in team exports, omitted from shared deployment documents. */
   externalNotes: string | null;
   dataRoomId: string | null;
   dataRoomName: string | null;

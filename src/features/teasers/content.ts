@@ -1,3 +1,4 @@
+import { publicDocumentDeployment, type DocumentAudience } from "@/features/deployments/publicDocument";
 import { SYSTEMS } from "@/features/deployments/config/catalog";
 import {
   dayOf,
@@ -46,8 +47,8 @@ const cut = (text: string, max: number): string => (text.length <= max ? text : 
  * internal (notes, credit, the data room) goes in: it opens for anyone who can
  * open the deployment.
  */
-export function teaserOf(deployment: Deployment): TeaserContent {
-  const d = deployment;
+export function teaserOf(deployment: Deployment, audience: DocumentAudience = "team"): TeaserContent {
+  const d = audience === "public" ? publicDocumentDeployment(deployment) : deployment;
   const contact = OFFER_CONTACT;
   const totals = totalsOf(d);
   const shares = totals.byPlatform.filter((share) => share.gpus > 0);
@@ -128,7 +129,7 @@ export function teaserOf(deployment: Deployment): TeaserContent {
   // The phases priced on their own terms or the deployment's, else the deployment's alone.
   const priced = d.phases.map((phase) => pricingOf(d, phase)).filter((pricing) => pricing.priceGpuHr !== null);
   const deposit = totals.depositUsd ?? d.depositUsd;
-  const terms = [
+  const terms = audience === "public" ? [] : [
     {
       label: "Pricing",
       value:
