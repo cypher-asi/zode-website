@@ -195,10 +195,23 @@ assert.equal(rack.unquoted, 0);
 assert.match(supplemented.lines.find(l => l.slot_id === 'cabinet' && !l.superseded_at).url, /cdw.com.*5211023/);
 for (const feed of ['rack_pdu_a', 'rack_pdu_b']) {
   const row = rack.slot_coverage.find(r => r.slot_id === feed);
-  assert.deepEqual([row.required, row.allocated, row.usd, row.status], [52, 28, 44256, 'short']);
+  assert.deepEqual([row.required, row.allocated, row.usd, row.status], [52, 12, 44256, 'short']);
 }
 assert.equal(rack.slot_coverage.find(s => s.slot_id === 'console_server').status, 'missing');
 assert.equal(rack.slot_coverage.find(s => s.slot_id === 'storage_switch_power_cord').excluded_from_pricing, true);
 await supplementCore(sql, CORE_ID);
 assert.deepEqual(await snapshot(), supplemented);
+// Recreate a previously supplemented phase and add a separate manual allocation.
+const archived = supplemented.lines.filter(l => l.superseded_at && l.slot_id?.startsWith('rack_pdu_') && l.description.startsWith('PDU 24 socket'));
+assert.equal(archived.reduce((n, l) => n + Number(l.quantity), 0), 32);
+for (const line of archived) await sql`update deployment_bom_lines set superseded_at = null where id = ${line.id}`;
+await sql`insert into deployment_bom_lines(deployment_id,phase_id,slot_id,quantity,description)
+  values (${CORE_ID}, ${p.id}, 'rack_pdu_a', 2, 'Manual allocation')`;
+await supplementCore(sql, CORE_ID);
+const replayed = await snapshot();
+const feeds = replayed.report.rack_cabinets[0].slot_coverage.filter(s => s.slot_id.startsWith('rack_pdu_'));
+assert.deepEqual(Object.fromEntries(feeds.map(r => [r.slot_id, r.allocated])), { rack_pdu_a: 14, rack_pdu_b: 12 });
+assert.equal(replayed.report.bom_total_usd, supplemented.report.bom_total_usd);
+await supplementCore(sql, CORE_ID);
+assert.deepEqual(await snapshot(), replayed);
 await db.close();
