@@ -12,7 +12,6 @@ export const labels: Record<Metric, string> = {
   power: "Demand & electricity",
   insurance: "Insurance",
   support: "Support",
-  unallocated: "Unallocated insurance & support",
   software: "Software & security",
   contingency: "Contingency",
   sla: "SLA",

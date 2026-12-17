@@ -11,6 +11,7 @@ import { registerHooks } from "node:module";
 // The app's TypeScript imports omit the extension, as the bundler allows.
 registerHooks({
   resolve(specifier, context, next) {
+    if (specifier === "@/lib/compute-terms") return next("../../../lib/compute-terms.ts", context);
     try {
       return next(specifier, context);
     } catch (error) {

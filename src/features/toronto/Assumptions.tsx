@@ -1,5 +1,5 @@
 import { Field } from "./Field";
-import { allocation, DEFAULT_IT_PERCENT, QUOTE_NODES, type Scenario } from "./model";
+import { DEFAULT_IT_PERCENT, QUOTE_NODES, type Scenario } from "./model";
 import { money } from "./results";
 import styles from "./sim.module.css";
 
@@ -31,10 +31,11 @@ interface Props {
   scenario: Scenario;
   nodeWithIT: number;
   equipment: number;
+  insurance: number;
+  support: number;
   update: (scenario: Scenario) => void;
 }
-export function Assumptions({ scenario, update, nodeWithIT, equipment }: Props) {
-  const split = allocation(scenario);
+export function Assumptions({ scenario, update, nodeWithIT, equipment, insurance, support }: Props) {
   return (
     <aside className={styles.controls}>
       {Object.entries(groups).map(([group, fields]) => (
@@ -43,15 +44,13 @@ export function Assumptions({ scenario, update, nodeWithIT, equipment }: Props) 
           {group === "Operating costs" && (
             <>
               <p>Enter dollar amounts for {QUOTE_NODES} nodes. Results scale to {scenario.nodes} nodes.</p>
-              <Field cents label="Insurance & support quote ($/mo)" min={split.minimumQuote} max={500000}
-                step={0.01} value={scenario.insuranceSupportQuote}
-                onChange={(insuranceSupportQuote) => update({ ...scenario, insuranceSupportQuote })} />
-              <p>The quote has no source split. Allocate it below. Any remainder stays in operating costs.</p>
-              <Field cents label="Insurance ($/mo)" min={0} max={split.maxInsurance} step={0.01}
-                value={scenario.insurance} onChange={(insurance) => update({ ...scenario, insurance })} />
-              <Field cents label="Support ($/mo)" min={0} max={split.maxSupport} step={0.01}
-                value={scenario.support} onChange={(support) => update({ ...scenario, support })} />
-              <p>Unallocated: <output>{money.format(split.unallocated)}/mo</output></p>
+              <p>Annual rates apply to equipment cost including IT for {scenario.nodes} nodes.</p>
+              <Field label="Insurance (% per year)" min={0} max={2} step={0.1}
+                value={scenario.insuranceRate} onChange={(insuranceRate) => update({ ...scenario, insuranceRate })} />
+              <p>Insurance: <output>{money.format(insurance)}/mo</output></p>
+              <Field label="Support (% per year)" min={0} max={5} step={0.25}
+                value={scenario.supportRate} onChange={(supportRate) => update({ ...scenario, supportRate })} />
+              <p>Support: <output>{money.format(support)}/mo</output></p>
             </>
           )}
           {group === "Financing" && (

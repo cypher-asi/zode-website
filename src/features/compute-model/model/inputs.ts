@@ -1,3 +1,5 @@
+import { advanceTerms, equipmentRates } from "@/lib/compute-terms";
+
 /**
  * Inputs to the GPU SPV model, with defaults taken from the Assumptions sheet
  * of ZODE_GPU_SPV_Model.xlsm. Rates and shares are fractions (0.18 is 18%).
@@ -215,9 +217,8 @@ export const DEFAULT_INPUTS: ModelInputs = withScenario(
     bookResidual: 0,
 
     contractPrice: 5,
-    contractMonths: 48,
+    ...advanceTerms,
     contractedShare: 1,
-    prepaymentShare: 0.3,
     slaCredits: 0.01,
     receivableDays: 15,
     merchantPrices: [],
@@ -250,8 +251,7 @@ export const DEFAULT_INPUTS: ModelInputs = withScenario(
     siteResidual: 1,
 
     managementFee: 0.02,
-    insuranceRate: 0.005,
-    supportRate: 0.02,
+    ...equipmentRates,
     internet: 0,
     remoteHands: 0,
     software: 20_000,

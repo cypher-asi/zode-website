@@ -45,12 +45,10 @@ export function Simulator({ initial }: Props) {
         <button onClick={reset}>Reset</button>
       </header>
       <div className={styles.layout}>
-        <Assumptions scenario={scenario} update={update} nodeWithIT={nodeWithIT} equipment={equipment} />
+        <Assumptions scenario={scenario} update={update} nodeWithIT={nodeWithIT} equipment={equipment}
+          insurance={rows[0].insurance} support={rows[0].support} />
         <div className={styles.results}>
           <h2>{scenario.modelYears}-year results · {scenario.nodes} nodes</h2>
-          {rows[0].unallocated > 0 && (
-            <p>Insurance and support: {money.format(rows[0].unallocated)}/mo remains unallocated. Set the split in Operating costs.</p>
-          )}
           <p className={styles.funding}>
             Equipment {money.format(equipment)} − advance {money.format(upfront)} · Loan {money.format(loan)}
             {last.balance > 0 && ` · Remaining debt ${money.format(last.balance)}`}
@@ -115,7 +113,7 @@ export function Simulator({ initial }: Props) {
         <p>
           Each node has 8 GPUs billed for 730 hours per month at the selected utilization. The price cut
           compounds in the first month after the loan term and every 12 months thereafter, even with no debt.
-          Rent, power and software rise each January from 2028. Contingency applies to the four base costs;
+          Rent, power and software rise each January from 2028. Contingency applies to rent, power, software, insurance and support;
           SLA applies to gross revenue. Net profit is revenue less operating costs and interest.
         </p>
         <p>
