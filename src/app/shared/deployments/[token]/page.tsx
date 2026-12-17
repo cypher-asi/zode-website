@@ -51,7 +51,7 @@ export const metadata: Metadata = {
 };
 
 export default function SharedDeploymentPage(props: Props) {
-  return <main className={styles.page}>
+  return <main className={`${styles.page} ${styles.deploymentPage}`}>
     <Suspense fallback={null}><SharedDeployment {...props} /></Suspense>
   </main>;
 }
