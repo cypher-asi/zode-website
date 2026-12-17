@@ -664,8 +664,7 @@ export function DeploymentForm({
             </div>
           </>,
           <p className={styles.summary}>
-            External notes show wherever the deployment does, its PDF and public link included. Internal notes stay in
-            the portal.
+            External notes appear in private exports, not on public deployment links. Internal notes stay in the portal.
           </p>,
         )}
 

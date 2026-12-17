@@ -20,7 +20,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/shared/deplo
   const download = new URL(request.url).searchParams.has("download");
   const headers = fileHeaders(
     "application/pdf",
-    contentDisposition(download ? "attachment" : "inline", deploymentFileName(deployment.name)),
+    contentDisposition(download ? "attachment" : "inline", deploymentFileName("GPU deployment")),
   );
   headers.set("Content-Length", String(bytes.byteLength));
   return new Response(bytes as Uint8Array<ArrayBuffer>, { headers });

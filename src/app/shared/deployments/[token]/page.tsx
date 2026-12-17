@@ -1,101 +1,81 @@
 import type { Metadata } from "next";
-import { Suspense, type ReactElement } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { getSharedDeployment } from "@/features/deployments/deployments";
 import { getBom } from "@/features/deployments/bom/bom";
-import { sharedHardware } from "@/features/deployments/bom/sharedHardware";
-import type { Deployment } from "@/features/deployments/types";
+import { publicSheets } from "@/features/deployments/bom/sharedHardware";
+import { phasePlan } from "@/features/deployments/bom/phase";
+import { SharedWorkbook } from "@/features/deployments/SharedWorkbook";
+import { SharedRacks } from "@/features/deployments/SharedRacks";
 import { SharedPdf } from "@/features/deployments/SharedPdf";
 import styles from "@/features/deployments/shared.module.css";
-import { deploymentFileName, sharedPdfPath, sharedWithDeployment, sharePath } from "@/features/deployments/types";
-import { presentationFileName, presentationName, sharedPresentationPath } from "@/features/presentations/types";
+import { rackDesignHref, sharedPdfPath, sharedWithDeployment, sharePath, type Deployment } from "@/features/deployments/types";
+import { sharedPresentationPath } from "@/features/presentations/types";
 import { ShareButton } from "@/features/profile/ProfileClient";
-import { sharedTeaserPath, teaserFileName } from "@/features/teasers/types";
+import { sharedTeaserPath } from "@/features/teasers/types";
 
-async function HardwareTables({ deployment }: { deployment: Deployment }): Promise<ReactElement> {
-  let phases: ReturnType<typeof sharedHardware>;
+type Props = PageProps<"/shared/deployments/[token]">;
+const views = { teaser: "Teaser", bom: "BOM", rack: "Rack Diagram" } as const;
+
+async function BomView({ deployment }: { deployment: Deployment }) {
+  let sheets: ReturnType<typeof publicSheets>;
   try {
-    phases = sharedHardware(deployment, (await getBom(deployment.id)).lines);
+    sheets = publicSheets(deployment, (await getBom(deployment.id)).lines);
   } catch {
-    return <p role="status">Hardware breakdown unavailable.</p>;
+    return <p role="alert">The bill of materials could not be loaded. Please try again later.</p>;
   }
-  if (!phases.length) return <p>No hardware planned.</p>;
-  return <>{phases.map(({ phase, rows }) => rows.length ? (
-    <table key={phase}>
-      <caption>Phase {phase}</caption>
-      <thead><tr><th scope="col">Hardware</th><th scope="col">Required</th><th scope="col">Allocated</th><th scope="col">Status</th></tr></thead>
-      <tbody>{rows.map(({ label, required, allocated, status }) => (
-        <tr key={label}><th scope="row">{label}</th><td>{required}</td><td>{allocated}</td><td>{status}</td></tr>
-      ))}</tbody>
-    </table>
-  ) : <p key={phase}>Phase {phase}: No hardware planned.</p>)}</>;
+  return <SharedWorkbook sheets={sheets} />;
 }
 
-export async function generateMetadata({ params }: PageProps<"/shared/deployments/[token]">): Promise<Metadata> {
-  const deployment = await getSharedDeployment((await params).token);
-  return {
-    title: deployment ? `${deployment.name} | ZODE` : "Deployment | ZODE",
-    // Shared by link only.
-    robots: { index: false, follow: false },
-  };
+function RackView({ deployment }: { deployment: Deployment }) {
+  const builder = rackDesignHref(deployment);
+  return <div className={styles.panel}>
+    <h1>Rack Diagram</h1>
+    {builder && <Link href={builder} prefetch={false}>Open in cluster builder</Link>}
+    {deployment.phases.length === 0 && <p>No phases planned.</p>}
+    {deployment.phases.map((phase, index) => <section key={phase.id}>
+      <h2>Phase {index + 1}</h2>
+      <SharedRacks racks={phasePlan(deployment, phase).model?.racks ?? []} />
+    </section>)}
+  </div>;
 }
 
-/**
- * A deployment's public page, for anyone the ZODE team gave its link: its
- * PDF, with its external notes but not its internal ones, credit or data
- * room, and buttons to share the link and export the PDF, teaser and
- * presentation (unless either is kept to the ZODE team), like the company
- * profile. Lives outside `(site)`, like
- * /company-profile, so the PDF fills the window without the footer.
- */
-export default function SharedDeploymentPage({ params }: PageProps<"/shared/deployments/[token]">): ReactElement {
-  return (
-    <main className={styles.page}>
-      <Suspense>
-        <SharedDeployment params={params} />
-      </Suspense>
-    </main>
-  );
+// Deployment names are unrestricted text and can include commercial terms.
+export const metadata: Metadata = {
+  title: "Deployment | ZODE",
+  robots: { index: false, follow: false },
+};
+
+export default function SharedDeploymentPage(props: Props) {
+  return <main className={styles.page}>
+    <Suspense fallback={<p role="status">Loading deployment…</p>}><SharedDeployment {...props} /></Suspense>
+  </main>;
 }
 
-async function SharedDeployment({
-  params,
-}: Pick<PageProps<"/shared/deployments/[token]">, "params">): Promise<ReactElement> {
+async function SharedDeployment({ params, searchParams }: Props) {
   const { token } = await params;
   const deployment = await getSharedDeployment(token);
   if (!deployment) notFound();
-  const pdf = sharedPdfPath(token);
-  return (
-    <>
+  const teaser = sharedWithDeployment(deployment, "teaser");
+  const requested = (await searchParams).view;
+  const active = requested === "rack" || requested === "bom" ? requested : teaser ? "teaser" : "bom";
+  const path = sharePath(token);
+  return <div className={styles.viewer}>
+    <nav className={styles.viewNav} aria-label="Deployment views">
+      {Object.entries(views).map(([key, label]) => (key !== "teaser" || teaser) &&
+        <Link key={key} href={`${path}?view=${key}`} prefetch={false} aria-current={key === active ? "page" : undefined}>{label}</Link>)}
+    </nav>
+    <div className={styles.viewContent}>
       <div className={styles.toolbar}>
-        <ShareButton className={styles.action} srOnly={styles.srOnly} path={sharePath(token)} />
-        <a className={styles.action} href={sharedPdfPath(token, true)} download={deploymentFileName(deployment.name)}>
-          Export PDF
-        </a>
-        {sharedWithDeployment(deployment, "teaser") ? (
-          <a className={styles.action} href={sharedTeaserPath(token, true)} download={teaserFileName(deployment.name)}>
-            Export teaser
-          </a>
-        ) : null}
-        {sharedWithDeployment(deployment, "presentation") ? (
-          <a
-            className={styles.action}
-            href={sharedPresentationPath(token, true)}
-            download={presentationFileName(presentationName(deployment))}
-          >
-            Export presentation
-          </a>
-        ) : null}
+        <ShareButton className={styles.action} srOnly={styles.srOnly} path={path} />
+        <a className={styles.action} href={sharedPdfPath(token, true)} download>Export PDF</a>
+        {teaser && <a className={styles.action} href={sharedTeaserPath(token, true)} download>Export teaser</a>}
+        {sharedWithDeployment(deployment, "presentation") && <a className={styles.action} href={sharedPresentationPath(token, true)} download>Export presentation</a>}
       </div>
-      <details className={styles.hardware}>
-        <summary>Hardware bill of materials</summary>
-        <div className={styles.breakdown} role="region" aria-label="Hardware by phase" tabIndex={0}>
-          <Suspense fallback={<p role="status">Loading hardware breakdown…</p>}>
-            <HardwareTables deployment={deployment} />
-          </Suspense>
-        </div>
-      </details>
-      <SharedPdf url={`${pdf}?v=${encodeURIComponent(deployment.updatedAt)}`} />
-    </>
-  );
+      {active === "teaser" && <SharedPdf url={`${sharedTeaserPath(token)}?v=${encodeURIComponent(deployment.updatedAt)}`} />}
+      {active === "bom" && <Suspense fallback={<p role="status">Loading bill of materials…</p>}><BomView deployment={deployment} /></Suspense>}
+      {active === "rack" && <RackView deployment={deployment} />}
+    </div>
+  </div>;
 }
