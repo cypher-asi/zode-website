@@ -100,3 +100,9 @@ export function total(rows: Month[], key: Exclude<Metric, "price">): number {
   if (key === "balance" || key === "cumulative") return rows[rows.length - 1][key];
   return rows.reduce((sum, row) => sum + row[key], 0);
 }
+
+export function nodeLine(amount: number, gross: number, nodes: number) {
+  const perNode = nodes > 0 ? amount / nodes : null;
+  const price = nodes > 0 ? gross / nodes : null;
+  return { perNode, price, share: price && perNode !== null ? perNode / price : null };
+}

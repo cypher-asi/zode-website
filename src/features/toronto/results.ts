@@ -1,3 +1,4 @@
+import { nodeLine } from "./model";
 import type { Metric, Month } from "./model";
 export const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 export interface Selection {
@@ -28,3 +29,10 @@ export const labels: Record<Metric, string> = {
   payment: "Debt payment",
   balance: "Closing debt",
 };
+
+const percent = new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 2 });
+
+export function nodeDetail(amount: number, gross: number, nodes: number) {
+  const { perNode, share } = nodeLine(amount, gross, nodes);
+  return `${perNode === null ? "–" : money.format(perNode)} · ${share === null ? "–" : percent.format(share)}`;
+}
