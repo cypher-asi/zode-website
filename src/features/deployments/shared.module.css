@@ -130,7 +130,7 @@ button.action {
 .viewContent { grid-column: 2; grid-row: 2; }
 .viewNav { grid-row: 2; align-self: start; justify-self: start; }
 
-.viewNav a, .sheetNav button {
+.viewNav a, .sheetNav button, .documentPicker button {
   padding: 8px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
@@ -142,10 +142,13 @@ button.action {
   cursor: pointer;
 }
 
-.viewNav [aria-current], .sheetNav [aria-selected="true"] {
+.viewNav [aria-current], .sheetNav [aria-selected="true"], .documentPicker [aria-pressed="true"] {
   background: var(--color-black);
   color: var(--color-white);
 }
+
+.documentPicker { display: flex; flex-wrap: wrap; gap: 6px; }
+.documentPicker button { flex: 1 1 auto; white-space: normal; min-height: 44px; }
 
 .panel {
   overflow: auto;

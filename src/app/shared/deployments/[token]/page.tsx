@@ -9,6 +9,7 @@ import { publicSheets } from "@/features/deployments/bom/sharedHardware";
 import { phasePlan } from "@/features/deployments/bom/phase";
 import { SharedWorkbook } from "@/features/deployments/SharedWorkbook";
 import { SharedRacks } from "@/features/deployments/SharedRacks";
+import { SharedDataCenter } from "@/features/deployments/SharedDataCenter";
 import { SharedPdf } from "@/features/deployments/SharedPdf";
 import styles from "@/features/deployments/shared.module.css";
 import { rackDesignHref, sharedPdfPath, sharedWithDeployment, sharePath, type Deployment } from "@/features/deployments/types";
@@ -91,12 +92,9 @@ async function SharedDeployment({ params, searchParams }: Props) {
       {active === "teaser" && <SharedPdf quiet url={`${sharedTeaserPath(token)}?v=${encodeURIComponent(deployment.updatedAt)}`} />}
       {active === "bom" && <Suspense fallback={<p role="status">Loading bill of materials…</p>}><BomView deployment={deployment} /></Suspense>}
       {active === "rack" && <RackView deployment={deployment} />}
-      {active === "data-center" && <section className={styles.panel}>
-        <h1>Data Center</h1>
-        {documents.map(({ key, label }) => <p key={key}>
-          <a href={`/api${path}/data-center/${key}`} target="_blank" rel="noreferrer">{label}</a>
-        </p>)}
-      </section>}
+      {active === "data-center" && <SharedDataCenter documents={documents.map(({ key, label }) => ({
+        label, url: `/api${path}/data-center/${key}`,
+      }))} />}
     </div>
   </div>;
 }

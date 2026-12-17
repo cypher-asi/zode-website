@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { Deployment } from "./types";
 
 const documents = [
-  { key: "service-order", label: "Service Order (Nov 5 2026)", sha256: "6fac0309064ca71f42d4a0750e1d0ffd632ad89b3cd8e18b638d83291ba95183" },
+  { key: "service-order", label: "Service Order (Nov 5 2026)", sha256: "2859eded1d46c71bd04eabaa276adb6c8a73804682d21f22247d52ccfefe622a" },
   { key: "master-services-agreement", label: "Master Services Agreement (Nov 18 2026)", sha256: "3d69457c3b912581f97e84849c635e6743a09029084aacf209f9d2759f69337d" },
 ] as const;
 
