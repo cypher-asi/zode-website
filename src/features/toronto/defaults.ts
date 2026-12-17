@@ -1,5 +1,5 @@
 import "server-only";
-import type { Scenario } from "./model";
+import { DEFAULT_IT_PERCENT, type Scenario } from "./model";
 
 export const defaults: Scenario = {
   nodes: 64,
@@ -7,8 +7,8 @@ export const defaults: Scenario = {
   billed: 100,
   advanceMonths: 48,
   advance: 30,
-  nodeCost: 46_413_120 / 64, // Original equipment quote excluding rent.
-  purchasePercent: 100,
+  nodeCost: 650_000,
+  itPercent: DEFAULT_IT_PERCENT,
   loanYears: 3,
   modelYears: 5,
   priceCut: 0,
