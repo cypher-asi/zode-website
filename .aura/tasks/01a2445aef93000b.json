@@ -1,0 +1,28 @@
+{
+  "id": "01a2445aef93000b",
+  "title": "Implement the plan in `.aura/plans/verify-the-aura-desktop-supervisor_9f005e3d.plan.md`. Read it first. Your todo list …",
+  "state": "completed",
+  "agent_id": "4fa29a97c80e0e51a4a6b2a8caff8b5cd3e6b97fdea2c12a266d08a35a3dfcd4",
+  "agent_name": "engineer #27",
+  "plan": ".aura/plans/verify-the-aura-desktop-supervisor_9f005e3d.plan.md",
+  "builds": true,
+  "items": [
+    {
+      "content": "Re-check that the supervisor and app processes are alive, the latest heartbeat, any stall records, and journal rotation",
+      "state": "completed",
+      "proof": {
+        "kind": "marked"
+      }
+    },
+    {
+      "content": "Send COO1 the report: the result, the evidence, and each problem with its fix",
+      "state": "completed",
+      "proof": {
+        "kind": "marked"
+      }
+    }
+  ],
+  "summary": "I didn't ship: there's nothing in this repo to ship. This job only read things on this computer, and COO1 asked me not to change anything in zode-website.",
+  "updated_ms": 1796443179453,
+  "created_ms": 1796443139987
+}

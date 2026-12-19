@@ -1,0 +1,12 @@
+{
+  "id": "01a244570e150006",
+  "title": "COO1: Verify the Aura desktop supervisor",
+  "state": "closed",
+  "agent_id": "4fa29a97c80e0e51a4a6b2a8caff8b5cd3e6b97fdea2c12a266d08a35a3dfcd4",
+  "agent_name": "engineer #27",
+  "plan": ".aura/plans/verify-the-aura-desktop-supervisor_9f005e3d.plan.md",
+  "items": [],
+  "summary": "The supervisor is working, but I found a few weak spots. I changed nothing, ran no live test, and left zode-website alone; what I read from the logs, process list and source is below.",
+  "updated_ms": 1796443139930,
+  "created_ms": 1796442885653
+}
